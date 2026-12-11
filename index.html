@@ -1,0 +1,3278 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<script>
+/* 開機檢查：最先執行，不依賴其他程式 */
+(function(){
+  function bar(msg){
+    var b=document.getElementById('errBar');
+    if(!b){ b=document.createElement('div'); b.id='errBar';
+      b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:999;background:#c0392b;color:#fff;padding:10px 16px;font:14px/1.5 sans-serif;white-space:pre-wrap';
+      b.textContent='⚠ 程式發生錯誤，請截圖給老師：';
+      (document.body||document.documentElement).appendChild(b); }
+    b.textContent+='\n'+msg;
+  }
+  window.reportError=bar;
+  window.addEventListener('error',function(e){ if(e&&e.message) bar(e.message+(e.lineno?'（第 '+e.lineno+' 行）':'')); });
+  window.addEventListener('unhandledrejection',function(e){ var r=e&&e.reason; bar(String(r&&r.message||r)); });
+  setTimeout(function(){
+    var miss=[];
+    if(!window.APP) miss.push('共用程式');
+    if(!window.APP_MAIN_OK) miss.push('學生程式');
+    if(!window.APP_TEACHER_OK) miss.push('教師程式');
+    if(!window.APP_FOLD_OK) miss.push('組裝程式');
+    if(!window.APP_NOTES_OK) miss.push('手札程式');
+    if(!window.APP_MINES_OK) miss.push('踩地雷程式');
+    if(miss.length) bar('以下程式沒有啟動：'+miss.join('、'));
+  },4000);
+})();
+</script>
+<style>
+:root{
+  --bg:#f6f2ea; --card:#fff; --ink:#2b2925; --muted:#7c766b; --line:#e5ddcf;
+  --accent:#ef7d22; --accent-d:#c9620f; --blue:#2f6fde; --ok:#2e9e5b; --warn:#c97a1c; --bad:#d64541;
+  --embed-top:0px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  -webkit-text-size-adjust:100%;}
+[hidden]{display:none !important}
+button{font:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.gut{padding-left:16px;padding-right:16px}
+.muted{color:var(--muted)}
+h1,h2,h3{margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+
+/* 按鈕 */
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;
+  padding:10px 16px;font-size:16px;cursor:pointer;min-height:44px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent-d);color:#fff;font-weight:700}
+.btn.blue{background:var(--blue);border-color:#2457b6;color:#fff;font-weight:700}
+.btn.ghost{background:transparent}
+.btn.small{padding:6px 12px;font-size:14px;min-height:36px}
+.btn.big{font-size:18px;padding:14px 22px;width:100%}
+.btn:active:not(:disabled){transform:translateY(1px)}
+
+/* 登入頁 */
+#loginView{max-width:720px;margin:0 auto;padding:calc(28px + var(--embed-top)) 16px 40px}
+.hero{text-align:center;margin-bottom:20px}
+.hero h1{font-size:32px;letter-spacing:2px;margin:10px 0 8px}
+.hero p{color:var(--muted);margin:0;line-height:1.6}
+.login h2{font-size:17px;margin:18px 0 10px}
+.login h2:first-child{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chips .btn{min-width:78px}
+.chips .btn.on{background:var(--blue);border-color:#2457b6;color:#fff}
+.or{text-align:center;color:var(--muted);font-size:14px;margin:12px 0 0}
+.loginFoot{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
+.ver{color:var(--muted);font-size:12px}
+
+/* 學生工作畫面 */
+nav{position:sticky;top:var(--embed-top);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .in{display:flex;gap:8px 12px;align-items:center;justify-content:space-between;min-height:56px}
+nav .who{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;min-width:0}
+nav .who b{font-size:18px}
+nav .acts{display:flex;gap:8px;flex:none}
+.prog{background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-weight:700;color:var(--accent-d)}
+.sync{font-size:13px;color:var(--muted)}
+.sync.bad{color:var(--bad);font-weight:700}
+body.embedded::before{content:'';position:fixed;left:0;right:0;top:0;height:var(--embed-top);background:var(--bg);z-index:4}
+body.embedded{--embed-top:72px}
+body.embedded #appView,body.embedded #teacherView,body.embedded #foldView,body.embedded #notesView,body.embedded #teacherNotesView,body.embedded #teacherWallView,body.embedded #mineView{padding-top:var(--embed-top)}
+
+.done{margin:12px auto 0;max-width:1180px}
+.done .in{background:#fff6d8;border:1px solid #f0d58a;border-radius:14px;padding:12px 16px;font-weight:700}
+.work{display:grid;gap:14px 16px;max-width:1180px;margin:14px auto;
+  grid-template-columns:minmax(0,1fr);grid-template-areas:"msg" "play" "side";align-items:start}
+.work>.msg{grid-area:msg;margin:0}
+.play{grid-area:play;--bw:min(100%,468px)}
+.side{grid-area:side;min-width:0;display:flex;flex-direction:column;gap:16px}
+@media (min-width:860px){
+  .work{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"play msg" "play side";grid-template-rows:auto 1fr}
+  .play{--bw:min(468px,calc(100vh - 190px));min-width:300px}
+}
+
+.msg{border-radius:12px;padding:10px 14px;line-height:1.55;font-size:15px;min-height:48px}
+.msg.info{background:#eef3fd;color:#244a8f}
+.msg.ok{background:#e6f5ec;color:#1f6e40}
+.msg.warn{background:#fdf1e2;color:#8a5212}
+.msg.dup{background:#fdecea;color:#8b2a22}
+.msg b.t{font-size:17px}
+.cmp{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 4px}
+.cmp .lab{font-size:12px;color:var(--muted);text-align:center}
+.cmp .arrow{font-weight:700;color:var(--bad);font-size:14px}
+.cmp .box{background:#fff;border-radius:10px;padding:6px;text-align:center}
+
+.board{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;
+  width:var(--bw);margin:0 auto;background:#ece4d6;padding:3px;border-radius:12px;
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.board .c{background:#fff;border-radius:6px;position:relative;padding-bottom:100%}
+.board .c.on{background:var(--accent);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.board .c.bad{background:var(--bad) !important}
+.slot.ask{border-color:#c9bfae;color:#b3a993;font-size:28px;font-weight:700}
+.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:6px 0 16px}
+.pcard{border:1px solid var(--line);border-radius:14px;background:#fff;padding:8px 4px 6px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:6px;min-height:96px;justify-content:center}
+.pcard b{font-size:16px}
+.pcard:active{transform:translateY(1px)}
+.modal .box.wide{max-width:520px}
+.modal .box h2{font-size:20px;margin-bottom:6px}
+.modal .box .sub{color:var(--muted);font-size:14px;margin:0 0 10px}
+.board.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.row{display:flex;align-items:center;gap:10px;margin-top:12px;width:var(--bw);max-width:100%;margin-left:auto;margin-right:auto}
+.row .cnt{flex:1;font-weight:700;color:var(--muted)}
+.row .cnt.full{color:var(--accent-d)}
+
+.shelf h2,.hint h2{font-size:17px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.shelf h2 span{font-size:14px;color:var(--muted);font-weight:400}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:8px}
+.slot{position:relative;border:1.5px dashed #d8cfbf;border-radius:12px;height:76px;
+  display:flex;align-items:center;justify-content:center;background:#fbf9f5}
+.slot .no{position:absolute;left:6px;top:3px;font-size:11px;color:var(--muted)}
+.slot.got{border-style:solid;border-color:var(--line);background:#fff}
+.slot.new{animation:pop .6s}
+.slot.pulse{animation:pulse 1s 3;border-color:var(--bad)}
+.slot.tap{cursor:pointer;border-color:#9fb8ea}
+.slot.tap:active{transform:translateY(1px)}
+.slot .bx{position:absolute;right:4px;bottom:2px;font-size:11px;color:var(--blue);font-weight:700}
+.slot .cb{position:absolute;right:4px;top:2px;font-size:13px}
+.cubeLine{background:#eef3fd;color:#244a8f;border-radius:10px;padding:8px 12px;margin:-4px 0 12px;font-size:14px;line-height:1.5}
+@keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes pulse{50%{box-shadow:0 0 0 5px rgba(214,69,65,.35)}}
+.shp rect{fill:var(--accent);stroke:#fff;stroke-width:1.5}
+.shp.blue rect{fill:var(--blue)}
+.shp.gray rect{fill:#d9d2c5}
+.shp.ghost rect{fill:#fff4e8;stroke:var(--accent);stroke-width:1.5;stroke-dasharray:3 2}
+
+.hint .hbtn{width:100%}
+.hlist{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.hcard{border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:10px;background:#fffaf3}
+.hcard small{display:block;color:var(--muted)}
+.hcard.got{background:#eef8f1}
+.hnote{font-size:13px;color:var(--muted);margin-top:8px}
+.hlayer{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#f5f8ff;display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%}
+.hlayer b{color:#244a8f}
+.hlayer .grow{flex:1;min-width:160px;line-height:1.5}
+.tabs2{display:flex;gap:6px;margin:0 0 12px}
+.tabs2 button{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px;font-size:15px;min-height:40px}
+.tabs2 button.on{background:var(--blue);border-color:#2457b6;color:#fff;font-weight:700}
+.fam{border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px;background:#fffdf9}
+.famHead{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.famHead b{font-size:16px}
+.famHead .cnt2{font-size:14px;color:var(--muted)}
+.famHead .cnt2 em{font-style:normal;color:var(--bad);font-weight:700}
+.famNote{font-size:13px;color:var(--muted);margin-top:6px}
+.fam.empty{background:#faf8f4}
+.fam.empty .famHead{margin-bottom:0}
+.pcard{position:relative}
+.pcard.hl{border:3px solid var(--blue);box-shadow:0 0 0 4px rgba(47,111,222,.25);background:#f5f8ff}
+.pcard.hl:after{content:'⭐';position:absolute;top:3px;right:6px;font-size:14px}
+.hlnote{background:#eef3fd;color:#244a8f;border-radius:10px;padding:8px 12px;font-size:14px;margin:0 0 10px;text-align:left}
+
+.endbar{max-width:1180px;margin:0 auto 30px}
+.endbar .in{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:14px}
+
+/* 對話框與提示 */
+.modal{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(30,25,20,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}
+.modal .box{background:#fff;border-radius:18px;padding:22px;max-width:420px;width:100%;text-align:center}
+.modal .box p{line-height:1.6;margin:0 0 18px;font-size:17px}
+.modal .btns{display:flex;gap:10px;justify-content:center}
+.modal .btns .btn{flex:1}
+.trophy{font-size:64px;line-height:1}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2b2925;color:#fff;
+  padding:10px 18px;border-radius:999px;z-index:60;font-size:15px;max-width:90%;text-align:center}
+
+/* 教師頁 */
+#teacherLoginView{max-width:440px;margin:0 auto;padding:calc(40px + var(--embed-top)) 16px 40px}
+#teacherLoginView input{width:100%;font-size:18px;padding:12px;border:1px solid var(--line);border-radius:12px;margin:12px 0}
+.tmain{max-width:1180px;margin:14px auto;display:flex;flex-direction:column;gap:16px}
+.sum{display:flex;gap:10px;flex-wrap:wrap}
+.sum .k{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 16px;min-width:120px}
+.sum .k b{display:block;font-size:24px}
+.sum .k span{color:var(--muted);font-size:13px}
+.switch{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.switch .state{font-weight:700;font-size:18px}
+.switch .state.on{color:var(--ok)}
+.switch .state.off{color:var(--muted)}
+table.prog{width:100%;border-collapse:collapse;font-size:15px}
+table.prog th{text-align:left;color:var(--muted);font-weight:400;font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+table.prog td{padding:8px;border-bottom:1px solid #f0ebe1;vertical-align:middle}
+table.prog tr.cls td{background:#faf6ef;font-weight:700;color:var(--accent-d)}
+table.prog td.nm{cursor:pointer;font-weight:700;white-space:nowrap}
+table.prog td.nm:after{content:' ▸';color:var(--muted);font-weight:400}
+table.prog tr.open td.nm:after{content:' ▾'}
+.bar{height:12px;border-radius:999px;background:#efe8db;overflow:hidden;min-width:90px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.bar i.full{background:var(--ok)}
+.badge{display:inline-block;background:var(--ok);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;margin-left:4px}
+.mini{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0}
+.mini .m{width:52px;height:44px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;position:relative;background:#fff}
+.mini .m em{position:absolute;left:3px;top:1px;font-size:9px;color:var(--muted);font-style:normal}
+.stat .m{width:74px;height:70px;flex-direction:column;gap:2px}
+.stat .m small{font-size:12px;font-weight:700}
+.tablewrap{overflow-x:auto}
+</style>
+<style>#toTeacher,#btnLogout,#btnLogout2{display:none!important}#offlineTag{position:fixed;left:8px;bottom:8px;z-index:60;background:#33415c;color:#fff;font-size:12px;padding:5px 10px;border-radius:999px;opacity:.85;pointer-events:none}</style>
+<script>
+/* 離線版的「假伺服器」：把試算表換成瀏覽器的 localStorage，
+   google.script.run 直接呼叫同一份 Code.gs。由 tools/build-offline.js 嵌進 offline/index.html。 */
+(function () {
+  var KEY = 'hexo_offline_v1';
+  var data = load();
+
+  function load() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+      Object.keys(raw).forEach(function (n) {
+        raw[n] = raw[n].map(function (row) {
+          return row.map(function (v) { return v && v.__d ? new Date(v.__d) : v; });
+        });
+      });
+      return raw;
+    } catch (e) { return {}; }
+  }
+  function save() {
+    var out = {};
+    Object.keys(data).forEach(function (n) {
+      out[n] = data[n].map(function (row) {
+        return row.map(function (v) { return v instanceof Date ? { __d: v.getTime() } : v; });
+      });
+    });
+    try { localStorage.setItem(KEY, JSON.stringify(out)); } catch (e) {}
+  }
+  function coerce(v) {
+    if (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim())) return Number(v);
+    return v;
+  }
+  function Range(name, r, c, nr, nc) {
+    return {
+      getValues: function () {
+        var rows = data[name], out = [];
+        for (var i = 0; i < nr; i++) {
+          var row = [];
+          for (var j = 0; j < nc; j++) {
+            var v = rows[r - 1 + i] ? rows[r - 1 + i][c - 1 + j] : '';
+            row.push(v === undefined ? '' : v);
+          }
+          out.push(row);
+        }
+        return out;
+      },
+      setValue: function (v) {
+        var rows = data[name];
+        while (rows.length < r) rows.push([]);
+        rows[r - 1][c - 1] = coerce(v); save(); return this;
+      },
+      setNumberFormat: function () { return this; }
+    };
+  }
+  function Sheet(name) {
+    return {
+      getName: function () { return name; },
+      getLastRow: function () { return data[name].length; },
+      getDataRange: function () {
+        var rows = data[name], w = 1;
+        rows.forEach(function (r) { if (r.length > w) w = r.length; });
+        return Range(name, 1, 1, Math.max(1, rows.length), w);
+      },
+      getRange: function (r, c, nr, nc) { return Range(name, r, c, nr || 1, nc || 1); },
+      appendRow: function (arr) { data[name].push(arr.map(coerce)); save(); },
+      deleteRow: function (r) { data[name].splice(r - 1, 1); save(); },
+      setFrozenRows: function () {}
+    };
+  }
+  window.SpreadsheetApp = {
+    getActiveSpreadsheet: function () {
+      return {
+        getSheetByName: function (n) { return data[n] ? Sheet(n) : null; },
+        insertSheet: function (n) { data[n] = []; save(); return Sheet(n); }
+      };
+    }
+  };
+  window.LockService = { getScriptLock: function () { return { waitLock: function () {}, releaseLock: function () {} }; } };
+  window.HtmlService = {};
+
+  function runner(ok, fail) {
+    var target = {
+      withSuccessHandler: function (f) { return runner(f, fail); },
+      withFailureHandler: function (f) { return runner(ok, f); }
+    };
+    return new Proxy(target, {
+      get: function (t, prop) {
+        if (prop in t) return t[prop];
+        return function () {
+          var args = JSON.parse(JSON.stringify(Array.prototype.slice.call(arguments)));
+          setTimeout(function () {
+            try {
+              if (typeof window[prop] !== 'function') throw new Error('找不到函式 ' + prop);
+              var v = window[prop].apply(null, args);
+              if (ok) ok(v === undefined ? null : JSON.parse(JSON.stringify(v)));
+            } catch (e) { if (fail) fail(e); }
+          }, 20);
+        };
+      }
+    });
+  }
+  window.google = { script: { run: runner(null, null) } };
+  window.HEXO_OFFLINE_DATA = function () { return data; };
+})();
+
+</script>
+<script>
+// 六連塊組合工廠 — Apps Script 後端
+// 這個檔案要放在「試算表 → 擴充功能 → Apps Script」裡（綁定試算表的專案）。
+// 第一次使用：在編輯器上方選 setup → 執行，會自動建立所有工作表並填入學生名單。
+
+const APP_VERSION = 'v6 · 2026-12-07';  // 每次修改都更新，畫面上看得到
+const TOTAL_SHAPES = 35;
+// 三層提示：按下提示後超過這段時間仍沒找到新形狀，下次再按就進到下一層
+const HINT_ESCALATE_MS = 60 * 1000;
+// 能折成正方體的 11 種（編號同 Index.html 的 SHOW；由 tools/cube-nets.js 算出）
+const CUBE_NET_IDS = [6, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
+
+const SHEET_ROSTER = '名單';
+const SHEET_FOUND = '進度';
+const SHEET_HINT = '提示紀錄';
+const SHEET_SETTING = '設定';
+const SHEET_CUBE = '組裝紀錄';
+const SHEET_NOTE = '臆測手札';
+const SHEET_COMMENT = '臆測留言';
+const SHEET_MINE = '踩地雷紀錄';
+const MINE_BONUS_AT = [5, 8, 10];  // 點對第幾個時額外 +1
+const MINE_MAX = 15;
+const NOTE_MARKS = ['', 'ok', 'no', 'talk'];  // 未標記、被證實、被推翻、待討論
+
+// 初始名單（setup 時寫進「名單」工作表；之後改名單請直接改工作表）
+const ROSTER = [['離線版', '我的進度']];
+
+/* ---------- 網頁入口 ---------- */
+
+function doGet() {
+  const t = HtmlService.createTemplateFromFile('Index');
+  t.version = APP_VERSION;
+  return t.evaluate()
+    .setTitle('六連塊組合工廠')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
+}
+
+function include(name) {
+  return HtmlService.createHtmlOutputFromFile(name).getContent();
+}
+
+/* ---------- 建立工作表 ---------- */
+
+function setup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  function ensure(name, header) {
+    let sh = ss.getSheetByName(name);
+    if (!sh) sh = ss.insertSheet(name);
+    if (sh.getLastRow() === 0) {
+      sh.appendRow(header);
+      sh.setFrozenRows(1);
+    }
+    return sh;
+  }
+  const roster = ensure(SHEET_ROSTER, ['班級', '姓名']);
+  if (roster.getLastRow() === 1) {
+    ROSTER.forEach(function (r) { roster.appendRow(r); });
+  }
+  ensure(SHEET_FOUND, ['時間', '班級', '姓名', '形狀編號', '格子']);
+  ensure(SHEET_HINT, ['時間', '班級', '姓名', '形狀編號', '層']);
+  ensure(SHEET_CUBE, ['時間', '班級', '姓名', '形狀編號']);
+  ensure(SHEET_NOTE, ['更新時間', '班級', '姓名', '編號', '建立時間', '內容', '標記', '狀態']);
+  ensure(SHEET_COMMENT, ['時間', '班級', '姓名', '編號', '手札編號', '內容']);
+  ensure(SHEET_MINE, ['時間', '班級', '姓名', '分數', '秒數', '結果', '點對數']);
+  const setting = ensure(SHEET_SETTING, ['項目', '值', '說明']);
+  // 缺少的設定才補上，已經存在的不會被覆蓋
+  const defaults = [
+    ['提示開放', '關', '開 或 關（老師頁面也可以切換）。三層提示：家族排列 → 寶庫外框 → 直接給形狀'],
+    ['公開總數', '關', '開：學生看得到一共有 35 種；關：顯示問號（老師頁面也可以切換）'],
+    ['組裝開放', '關', '開：學生可以把收藏的六連塊拿去組裝成正方體（老師頁面也可以切換）'],
+    ['公開展開圖總數', '關', '開：學生看得到正方體展開圖一共 11 種；關：顯示問號（老師頁面也可以切換）'],
+    ['手札開放', '關', '開：學生可以寫「展開圖特徵手札」（臆測牆四步驟）'],
+    ['臆測牆開放', '關', '開：學生可以看全班的臆測並留言'],
+    ['踩地雷開放', '關', '開：學生可以玩「展開圖組裝踩地雷」'],
+    ['教師密碼', '1234', '請改成自己的密碼']
+  ];
+  const have = {};
+  if (setting.getLastRow() > 1) {
+    setting.getDataRange().getValues().slice(1).forEach(function (r) { have[str_(r[0])] = true; });
+  }
+  defaults.forEach(function (d) { if (!have[d[0]]) setting.appendRow(d); });
+}
+
+/* ---------- 共用小工具 ---------- */
+
+function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
+
+function sheet_(name) {
+  let sh = ss_().getSheetByName(name);
+  if (!sh) { setup(); sh = ss_().getSheetByName(name); }
+  return sh;
+}
+
+// 取得資料列（不含標題列）
+function rows_(name) {
+  const sh = sheet_(name);
+  if (sh.getLastRow() < 2) return [];
+  return sh.getDataRange().getValues().slice(1);
+}
+
+function str_(v) { return String(v === null || v === undefined ? '' : v).trim(); }
+
+function ms_(v) {
+  if (v instanceof Date) return v.getTime();
+  const n = Number(v);
+  return isNaN(n) ? 0 : n;
+}
+
+function getSetting_(key) {
+  const rows = rows_(SHEET_SETTING);
+  for (let i = 0; i < rows.length; i++) {
+    if (str_(rows[i][0]) === key) return rows[i][1];
+  }
+  return '';
+}
+
+function setSetting_(key, value) {
+  const sh = sheet_(SHEET_SETTING);
+  const rows = rows_(SHEET_SETTING);
+  for (let i = 0; i < rows.length; i++) {
+    if (str_(rows[i][0]) === key) { sh.getRange(i + 2, 2).setValue(value); return; }
+  }
+  sh.appendRow([key, value, '']);
+}
+
+function isOn_(v) { return v === true || str_(v) === '開'; }
+function hintsEnabled_() { return isOn_(getSetting_('提示開放')); }
+function showTotal_() { return isOn_(getSetting_('公開總數')); }
+function assembleEnabled_() { return isOn_(getSetting_('組裝開放')); }
+function showCubeTotal_() { return isOn_(getSetting_('公開展開圖總數')); }
+
+// 一次讀完設定，學生狀態與輪詢共用
+function flags_() {
+  const map = {};
+  rows_(SHEET_SETTING).forEach(function (r) { map[str_(r[0])] = r[1]; });
+  return {
+    hintsEnabled: isOn_(map['提示開放']),
+    showTotal: isOn_(map['公開總數']),
+    assembleEnabled: isOn_(map['組裝開放']),
+    showCubeTotal: isOn_(map['公開展開圖總數']),
+    notesEnabled: isOn_(map['手札開放']),
+    wallEnabled: isOn_(map['臆測牆開放']),
+    minesEnabled: isOn_(map['踩地雷開放'])
+  };
+}
+
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+function checkStudent_(cls, name) {
+  cls = str_(cls); name = str_(name);
+  const ok = rows_(SHEET_ROSTER).some(function (r) { return str_(r[0]) === cls && str_(r[1]) === name; });
+  if (!ok) throw new Error('名單裡找不到「' + cls + ' ' + name + '」，請找老師確認');
+  return { cls: cls, name: name };
+}
+
+// 某位學生目前的完整狀態（回傳值裡不能有 Date 物件，一律轉成毫秒數字）
+function studentState_(cls, name) {
+  const found = [];
+  const seen = {};
+  rows_(SHEET_FOUND).forEach(function (r) {
+    if (str_(r[1]) !== cls || str_(r[2]) !== name) return;
+    const id = Number(r[3]);
+    if (!id || seen[id]) return;
+    seen[id] = true;
+    found.push({ id: id, cells: str_(r[4]).replace(/^~/, ''), t: ms_(r[0]) });
+  });
+  // 提示紀錄：第 5 欄是層（舊版沒有這一欄的紀錄都是直接給形狀，算第三層）
+  const hints = [];
+  rows_(SHEET_HINT).forEach(function (r) {
+    if (str_(r[1]) !== cls || str_(r[2]) !== name) return;
+    hints.push({ id: Number(r[3]) || 0, layer: Number(r[4]) || 3, t: ms_(r[0]) });
+  });
+  const counts = [0, 0, 0];
+  hints.forEach(function (h) { if (h.layer >= 1 && h.layer <= 3) counts[h.layer - 1]++; });
+  // 目前這一輪：最後一次找到新形狀之後的提示
+  let lastFoundT = 0;
+  found.forEach(function (f) { if (f.t > lastFoundT) lastFoundT = f.t; });
+  const roundHints = hints.filter(function (h) { return h.t > lastFoundT; });
+  let round = null;
+  if (roundHints.length) {
+    const last = roundHints[roundHints.length - 1];
+    let target = 0;
+    roundHints.forEach(function (h) { if (h.layer >= 2 && h.id) target = h.id; });
+    round = { layer: last.layer, target: target, t: last.t };
+  }
+  const cubes = [];
+  rows_(SHEET_CUBE).forEach(function (r) {
+    if (str_(r[1]) !== cls || str_(r[2]) !== name) return;
+    const id = Number(r[3]);
+    if (id && cubes.indexOf(id) < 0) cubes.push(id);
+  });
+  const now = Date.now();
+  const f = flags_();
+  return {
+    cls: cls,
+    name: name,
+    found: found,
+    hintCounts: counts,
+    round: round,
+    cubes: cubes,
+    hintsEnabled: f.hintsEnabled,
+    showTotal: f.showTotal,
+    assembleEnabled: f.assembleEnabled,
+    showCubeTotal: f.showCubeTotal,
+    notesEnabled: f.notesEnabled,
+    wallEnabled: f.wallEnabled,
+    minesEnabled: f.minesEnabled,
+    total: TOTAL_SHAPES,
+    serverNow: now
+  };
+}
+
+/* ---------- 學生端 API ---------- */
+
+function getRoster() {
+  const classes = [];
+  const map = {};
+  rows_(SHEET_ROSTER).forEach(function (r) {
+    const cls = str_(r[0]), name = str_(r[1]);
+    if (!cls || !name) return;
+    if (!map[cls]) { map[cls] = { cls: cls, names: [] }; classes.push(map[cls]); }
+    map[cls].names.push(name);
+  });
+  classes.sort(function (a, b) { return a.cls < b.cls ? -1 : a.cls > b.cls ? 1 : 0; });
+  return { classes: classes, version: APP_VERSION, showTotal: showTotal_() };
+}
+
+function studentLogin(cls, name) {
+  const s = checkStudent_(cls, name);
+  return studentState_(s.cls, s.name);
+}
+
+function saveFound(cls, name, id, cells) {
+  const s = checkStudent_(cls, name);
+  id = Number(id);
+  if (!(id >= 1 && id <= TOTAL_SHAPES)) throw new Error('形狀編號不正確：' + id);
+  return withLock_(function () {
+    const already = rows_(SHEET_FOUND).some(function (r) {
+      return str_(r[1]) === s.cls && str_(r[2]) === s.name && Number(r[3]) === id;
+    });
+    if (!already) {
+      sheet_(SHEET_FOUND).appendRow([new Date(), s.cls, s.name, id, '~' + str_(cells)]);
+    }
+    const st = studentState_(s.cls, s.name);
+    return { ok: true, already: already, count: st.found.length, hintsEnabled: st.hintsEnabled };
+  });
+}
+
+// 三層提示。clientFoundIds：學生畫面上已找到、但可能還沒存進試算表的編號
+// 回傳的 layer：1 家族排列、2 寶庫外框、3 直接給形狀；fresh=false 代表還在同一層（不往下走）
+function useHint(cls, name, clientFoundIds) {
+  const s = checkStudent_(cls, name);
+  return withLock_(function () {
+    const st = studentState_(s.cls, s.name);
+    if (!st.hintsEnabled) return { ok: false, msg: '老師目前沒有開放提示', state: st };
+    const foundSet = {};
+    st.found.forEach(function (f) { foundSet[f.id] = true; });
+    let unsaved = false;
+    (clientFoundIds || []).forEach(function (id) {
+      id = Number(id);
+      if (!foundSet[id]) { unsaved = true; foundSet[id] = true; }
+    });
+    // 畫面上有還沒存檔的新形狀，代表這一輪已經結束
+    const round = unsaved ? null : st.round;
+    const now = Date.now();
+    const sh = sheet_(SHEET_HINT);
+    if (!str_(sh.getRange(1, 5).getValues()[0][0])) sh.getRange(1, 5).setValue('層');
+    function give(layer, target) {
+      sh.appendRow([new Date(), s.cls, s.name, target, layer]);
+      return { ok: true, layer: layer, target: target, fresh: true, state: studentState_(s.cls, s.name) };
+    }
+    if (!round) return give(1, 0);
+    if (round.layer >= 3 || now - round.t < HINT_ESCALATE_MS) {
+      return { ok: true, layer: round.layer, target: round.target, fresh: false, state: st };
+    }
+    let target = round.target;
+    if (!target || foundSet[target]) {
+      const candidates = [];
+      for (let i = 1; i <= TOTAL_SHAPES; i++) if (!foundSet[i]) candidates.push(i);
+      if (!candidates.length) return { ok: false, msg: '你已經全部找齊了！', state: st };
+      target = candidates[Math.floor(Math.random() * candidates.length)];
+    }
+    return give(round.layer + 1, target);
+  });
+}
+
+function getStatus(cls, name) {
+  const f = flags_();
+  f.serverNow = Date.now();
+  return f;
+}
+
+// 學生在組裝工作台成功折出正方體
+function saveCube(cls, name, id) {
+  const s = checkStudent_(cls, name);
+  id = Number(id);
+  if (CUBE_NET_IDS.indexOf(id) < 0) throw new Error('這個形狀不是正方體展開圖：' + id);
+  return withLock_(function () {
+    const already = rows_(SHEET_CUBE).some(function (r) {
+      return str_(r[1]) === s.cls && str_(r[2]) === s.name && Number(r[3]) === id;
+    });
+    if (!already) sheet_(SHEET_CUBE).appendRow([new Date(), s.cls, s.name, id]);
+    return { ok: true, already: already };
+  });
+}
+
+/* ---------- 教師端 API ---------- */
+
+function checkTeacher_(pw) {
+  if (str_(pw) === '' || str_(pw) !== str_(getSetting_('教師密碼'))) throw new Error('教師密碼不正確');
+}
+
+function teacherData(pw) {
+  checkTeacher_(pw);
+  const students = [];
+  const byKey = {};
+  rows_(SHEET_ROSTER).forEach(function (r) {
+    const cls = str_(r[0]), name = str_(r[1]);
+    if (!cls || !name) return;
+    const st = { cls: cls, name: name, found: [], hints: [0, 0, 0], cubes: [], last: 0, done: 0 };
+    byKey[cls + '|' + name] = st;
+    students.push(st);
+  });
+  rows_(SHEET_FOUND).forEach(function (r) {
+    const st = byKey[str_(r[1]) + '|' + str_(r[2])];
+    if (!st) return;
+    const id = Number(r[3]);
+    if (id && st.found.indexOf(id) < 0) st.found.push(id);
+    const t = ms_(r[0]);
+    if (t > st.last) st.last = t;
+    if (st.found.length === TOTAL_SHAPES && !st.done) st.done = t;
+  });
+  rows_(SHEET_HINT).forEach(function (r) {
+    const st = byKey[str_(r[1]) + '|' + str_(r[2])];
+    if (!st) return;
+    const layer = Number(r[4]) || 3;
+    if (layer >= 1 && layer <= 3) st.hints[layer - 1]++;
+    const t = ms_(r[0]);
+    if (t > st.last) st.last = t;
+  });
+  rows_(SHEET_CUBE).forEach(function (r) {
+    const st = byKey[str_(r[1]) + '|' + str_(r[2])];
+    if (!st) return;
+    const id = Number(r[3]);
+    if (id && st.cubes.indexOf(id) < 0) st.cubes.push(id);
+    const t = ms_(r[0]);
+    if (t > st.last) st.last = t;
+  });
+  mineBoard_().forEach(function (b) {
+    const st = byKey[b.cls + '|' + b.name];
+    if (st) st.mine = { score: b.score, time: b.time, result: b.result, plays: b.plays };
+  });
+  allNotes_().forEach(function (n) {
+    const st = byKey[n.cls + '|' + n.name];
+    if (st) st.notes = (st.notes || 0) + 1;
+  });
+  const f = flags_();
+  return {
+    students: students,
+    commentCount: allComments_().length,
+    hintsEnabled: f.hintsEnabled,
+    showTotal: f.showTotal,
+    assembleEnabled: f.assembleEnabled,
+    showCubeTotal: f.showCubeTotal,
+    notesEnabled: f.notesEnabled,
+    wallEnabled: f.wallEnabled,
+    minesEnabled: f.minesEnabled,
+    cubeNetIds: CUBE_NET_IDS,
+    total: TOTAL_SHAPES,
+    serverNow: Date.now()
+  };
+}
+
+function teacherLogin(pw) { return teacherData(pw); }
+
+function setHintsEnabled(pw, enabled) {
+  checkTeacher_(pw);
+  setSetting_('提示開放', enabled ? '開' : '關');
+  return teacherData(pw);
+}
+
+function setShowTotal(pw, enabled) {
+  checkTeacher_(pw);
+  setSetting_('公開總數', enabled ? '開' : '關');
+  return teacherData(pw);
+}
+
+function setAssembleEnabled(pw, enabled) {
+  checkTeacher_(pw);
+  setSetting_('組裝開放', enabled ? '開' : '關');
+  return teacherData(pw);
+}
+
+function setShowCubeTotal(pw, enabled) {
+  checkTeacher_(pw);
+  setSetting_('公開展開圖總數', enabled ? '開' : '關');
+  return teacherData(pw);
+}
+
+/* ---------- 展開圖特徵手札（臆測牆） ---------- */
+
+function parseNote_(r) {
+  let content = {};
+  try { content = JSON.parse(str_(r[5]).replace(/^~/, '') || '{}'); } catch (e) { content = {}; }
+  return {
+    id: str_(r[3]), cls: str_(r[1]), name: str_(r[2]),
+    updated: ms_(r[0]), created: ms_(r[4]),
+    content: content, mark: str_(r[6]), deleted: str_(r[7]) === '刪除'
+  };
+}
+
+function parseComment_(r) {
+  return { id: str_(r[3]), cls: str_(r[1]), name: str_(r[2]), noteId: str_(r[4]), text: str_(r[5]).replace(/^~/, ''), t: ms_(r[0]) };
+}
+
+function allNotes_() {
+  return rows_(SHEET_NOTE).map(parseNote_).filter(function (n) { return n.id && !n.deleted; });
+}
+
+function allComments_() {
+  return rows_(SHEET_COMMENT).map(parseComment_).filter(function (c) { return c.id; });
+}
+
+function commentsFor_(notes) {
+  const ids = {};
+  notes.forEach(function (n) { ids[n.id] = true; });
+  return allComments_().filter(function (c) { return ids[c.noteId]; });
+}
+
+function getMyNotes(cls, name) {
+  const s = checkStudent_(cls, name);
+  const f = flags_();
+  if (!f.notesEnabled) return { ok: false, msg: '老師目前沒有開放手札', notesEnabled: false, wallEnabled: f.wallEnabled };
+  const notes = allNotes_().filter(function (n) { return n.cls === s.cls && n.name === s.name; });
+  return { ok: true, notes: notes, comments: commentsFor_(notes), notesEnabled: true, wallEnabled: f.wallEnabled };
+}
+
+// 新增或更新自己的一則臆測（編號由學生端產生）
+function saveNote(cls, name, note) {
+  const s = checkStudent_(cls, name);
+  if (!flags_().notesEnabled) throw new Error('老師目前沒有開放手札');
+  const id = str_(note && note.id);
+  if (!/^n[a-z0-9]{6,24}$/.test(id)) throw new Error('手札編號不正確');
+  const json = JSON.stringify((note && note.content) || {});
+  if (json.length > 20000) throw new Error('內容太長了');
+  return withLock_(function () {
+    const sh = sheet_(SHEET_NOTE);
+    const rows = rows_(SHEET_NOTE);
+    for (let i = 0; i < rows.length; i++) {
+      if (str_(rows[i][3]) !== id) continue;
+      if (str_(rows[i][1]) !== s.cls || str_(rows[i][2]) !== s.name) throw new Error('這則手札不是你的');
+      sh.getRange(i + 2, 1).setValue(new Date());
+      sh.getRange(i + 2, 6).setValue('~' + json);
+      return { ok: true, id: id };
+    }
+    sh.appendRow([new Date(), s.cls, s.name, id, new Date(), '~' + json, '', '']);
+    return { ok: true, id: id, created: true };
+  });
+}
+
+function deleteNote(cls, name, id) {
+  const s = checkStudent_(cls, name);
+  id = str_(id);
+  return withLock_(function () {
+    const sh = sheet_(SHEET_NOTE);
+    const rows = rows_(SHEET_NOTE);
+    for (let i = 0; i < rows.length; i++) {
+      if (str_(rows[i][3]) === id && str_(rows[i][1]) === s.cls && str_(rows[i][2]) === s.name) {
+        sh.getRange(i + 2, 8).setValue('刪除');
+        return { ok: true };
+      }
+    }
+    return { ok: true };
+  });
+}
+
+function getWall(cls, name) {
+  checkStudent_(cls, name);
+  const f = flags_();
+  if (!f.wallEnabled) return { ok: false, msg: '老師目前沒有開放臆測牆', wallEnabled: false };
+  const notes = allNotes_();
+  return { ok: true, notes: notes, comments: commentsFor_(notes), wallEnabled: true };
+}
+
+function addComment(cls, name, noteId, text) {
+  const s = checkStudent_(cls, name);
+  if (!flags_().wallEnabled) throw new Error('老師目前沒有開放臆測牆');
+  text = str_(text);
+  if (!text) throw new Error('留言是空的');
+  if (text.length > 200) throw new Error('留言最多 200 個字');
+  noteId = str_(noteId);
+  return withLock_(function () {
+    const exists = allNotes_().some(function (n) { return n.id === noteId; });
+    if (!exists) throw new Error('找不到這則臆測');
+    const id = 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    sheet_(SHEET_COMMENT).appendRow([new Date(), s.cls, s.name, id, noteId, '~' + text]);
+    return { ok: true, comment: { id: id, cls: s.cls, name: s.name, noteId: noteId, text: text, t: Date.now() } };
+  });
+}
+
+function teacherNotes(pw) {
+  checkTeacher_(pw);
+  const notes = allNotes_();
+  const f = flags_();
+  return { notes: notes, comments: commentsFor_(notes), notesEnabled: f.notesEnabled, wallEnabled: f.wallEnabled, serverNow: Date.now() };
+}
+
+function setNoteMark(pw, id, mark) {
+  checkTeacher_(pw);
+  id = str_(id); mark = str_(mark);
+  if (NOTE_MARKS.indexOf(mark) < 0) throw new Error('標記不正確');
+  return withLock_(function () {
+    const sh = sheet_(SHEET_NOTE);
+    const rows = rows_(SHEET_NOTE);
+    for (let i = 0; i < rows.length; i++) {
+      if (str_(rows[i][3]) === id) { sh.getRange(i + 2, 7).setValue(mark); return { ok: true, id: id, mark: mark }; }
+    }
+    throw new Error('找不到這則臆測');
+  });
+}
+
+function deleteComment(pw, id) {
+  checkTeacher_(pw);
+  id = str_(id);
+  return withLock_(function () {
+    const sh = sheet_(SHEET_COMMENT);
+    const rows = rows_(SHEET_COMMENT);
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (str_(rows[i][3]) === id) sh.deleteRow(i + 2);
+    }
+    return { ok: true };
+  });
+}
+
+function setNotesEnabled(pw, enabled) {
+  checkTeacher_(pw);
+  setSetting_('手札開放', enabled ? '開' : '關');
+  return teacherData(pw);
+}
+
+function setWallEnabled(pw, enabled) {
+  checkTeacher_(pw);
+  setSetting_('臆測牆開放', enabled ? '開' : '關');
+  return teacherData(pw);
+}
+
+/* ---------- 展開圖組裝踩地雷 ---------- */
+
+// 每位學生最好的一次：分數高的在前，同分比秒數少的
+function mineBoard_() {
+  const best = {};
+  rows_(SHEET_MINE).forEach(function (r) {
+    const key = str_(r[1]) + '|' + str_(r[2]);
+    const rec = { cls: str_(r[1]), name: str_(r[2]), score: Number(r[3]) || 0, time: Number(r[4]) || 0, result: str_(r[5]), correct: Number(r[6]) || 0, t: ms_(r[0]), plays: 1 };
+    const b = best[key];
+    if (!b) { best[key] = rec; return; }
+    rec.plays = b.plays + 1;
+    if (rec.score > b.score || (rec.score === b.score && rec.time < b.time)) best[key] = rec;
+    else b.plays = rec.plays;
+  });
+  return Object.keys(best).map(function (k) { return best[k]; })
+    .sort(function (a, b) { return b.score - a.score || a.time - b.time; });
+}
+
+function getMineGame(cls, name) {
+  const s = checkStudent_(cls, name);
+  if (!flags_().minesEnabled) return { ok: false, msg: '老師目前沒有開放踩地雷' };
+  const board = mineBoard_();
+  let mine = null;
+  board.forEach(function (b) { if (b.cls === s.cls && b.name === s.name) mine = b; });
+  return { ok: true, netIds: CUBE_NET_IDS, board: board, mine: mine, bonusAt: MINE_BONUS_AT, max: MINE_MAX };
+}
+
+// 學生端送來點選順序，分數由伺服器重算
+function saveMineGame(cls, name, picks, seconds) {
+  const s = checkStudent_(cls, name);
+  if (!flags_().minesEnabled) throw new Error('老師目前沒有開放踩地雷');
+  const found = {};
+  rows_(SHEET_FOUND).forEach(function (r) {
+    if (str_(r[1]) === s.cls && str_(r[2]) === s.name) found[Number(r[3])] = true;
+  });
+  let netsOwned = 0;
+  CUBE_NET_IDS.forEach(function (id) { if (found[id]) netsOwned++; });
+  let score = 0, correct = 0, hitMine = false;
+  const seen = {};
+  (picks || []).some(function (id) {
+    id = Number(id);
+    if (!found[id] || seen[id]) return false;
+    seen[id] = true;
+    if (CUBE_NET_IDS.indexOf(id) < 0) { hitMine = true; return true; }
+    correct++; score++;
+    if (MINE_BONUS_AT.indexOf(correct) >= 0) score++;
+    return false;
+  });
+  let result = hitMine ? 'mine' : (correct === netsOwned ? 'all' : 'quit');
+  if (result === 'all' && netsOwned === CUBE_NET_IDS.length) { result = 'full'; score++; }
+  score = Math.min(score, MINE_MAX);
+  seconds = Math.max(0, Math.round((Number(seconds) || 0) * 10) / 10);
+  withLock_(function () {
+    sheet_(SHEET_MINE).appendRow([new Date(), s.cls, s.name, score, seconds, result, correct]);
+  });
+  const board = mineBoard_();
+  let mine = null, rank = 0;
+  board.forEach(function (b, i) { if (b.cls === s.cls && b.name === s.name) { mine = b; rank = i + 1; } });
+  return { ok: true, score: score, correct: correct, result: result, seconds: seconds, board: board, mine: mine, rank: rank };
+}
+
+function setMinesEnabled(pw, enabled) {
+  checkTeacher_(pw);
+  setSetting_('踩地雷開放', enabled ? '開' : '關');
+  return teacherData(pw);
+}
+
+function resetStudent(pw, cls, name) {
+  checkTeacher_(pw);
+  cls = str_(cls); name = str_(name);
+  return withLock_(function () {
+    [SHEET_FOUND, SHEET_HINT, SHEET_CUBE, SHEET_NOTE, SHEET_COMMENT, SHEET_MINE].forEach(function (sheetName) {
+      const sh = sheet_(sheetName);
+      const rows = rows_(sheetName);
+      for (let i = rows.length - 1; i >= 0; i--) {
+        if (str_(rows[i][1]) === cls && str_(rows[i][2]) === name) sh.deleteRow(i + 2);
+      }
+    });
+    return teacherData(pw);
+  });
+}
+
+</script>
+<script>
+(function () {
+  var P = {};
+  location.search.replace(/^\?/, '').split('&').forEach(function (kv) {
+    var a = kv.split('='); if (a[0]) P[a[0]] = a[1];
+  });
+  /* 網址參數名稱、設定名稱、預設（1 開 0 關） */
+  var FLAGS = [['hint', '提示開放', 1], ['total', '公開總數', 0], ['fold', '組裝開放', 1],
+    ['cube', '公開展開圖總數', 0], ['notes', '手札開放', 1], ['mines', '踩地雷開放', 1]];
+  setup();
+  FLAGS.forEach(function (f) {
+    var v = P[f[0]] === undefined ? f[2] : (P[f[0]] === '1' ? 1 : 0);
+    setSetting_(f[1], v ? '開' : '關');
+  });
+  setSetting_('臆測牆開放', '關');
+  localStorage.setItem('hexo_last', JSON.stringify({ cls: '離線版', name: '我的進度' }));
+  var tries = 0, t = setInterval(function () {
+    var w = document.getElementById('quickWrap'), b = document.getElementById('quickBtn');
+    if (w && b && !w.hidden) { clearInterval(t); b.click(); }
+    if (++tries > 200) clearInterval(t);
+  }, 50);
+})();
+</script>
+</head>
+<body>
+
+<!-- ============ 登入 ============ -->
+<section id="loginView" class="view">
+  <div class="hero">
+    <div id="heroArt"></div>
+    <h1>六連塊組合工廠</h1>
+    <p id="heroText">6 個正方形，邊和邊完整相連，<br>可以拼出幾種不同的形狀呢？先猜猜看，再動手找出來！</p>
+  </div>
+  <div class="card login">
+    <div id="quickWrap" hidden>
+      <button id="quickBtn" class="btn big primary"></button>
+      <div class="or">不是你？在下面選自己的名字</div>
+    </div>
+    <h2>1. 選你的班級</h2>
+    <div id="clsList" class="chips"><span class="muted">載入名單中…</span></div>
+    <div id="nameStep" hidden>
+      <h2>2. 點你的名字</h2>
+      <div id="nameList" class="chips"></div>
+    </div>
+  </div>
+  <div class="loginFoot">
+    <button id="toTeacher" class="btn ghost small" disabled>載入中…</button>
+    <small class="ver">版本 v6 · 2026-12-07（離線版）</small>
+  </div>
+</section>
+
+<!-- ============ 學生工作區 ============ -->
+<section id="appView" class="view" hidden>
+  <nav><div class="in gut">
+    <div class="who"><b id="whoName"></b><span id="progTxt" class="prog"></span><span id="sync" class="sync"></span></div>
+    <div class="acts"><button id="btnMines" class="btn small blue" hidden>💣 踩地雷</button><button id="btnNotes" class="btn small blue" hidden>📒 特徵手札</button><button id="btnLogout" class="btn small">登出</button></div>
+  </div></nav>
+  <div id="doneBanner" class="done gut" hidden><div class="in" id="doneText"></div></div>
+  <main class="work gut">
+    <div id="msg" class="msg info">點方格放方塊（也可以用手指拖著畫），放好 6 格後按「送出」。</div>
+    <div class="play card">
+      <div id="board" class="board"></div>
+      <div class="row">
+        <span id="cnt" class="cnt">0 / 6 格</span>
+        <button id="btnPento" class="btn" disabled>🧰 寶庫</button>
+        <button id="btnClear" class="btn" disabled>清除</button>
+        <button id="btnSubmit" class="btn primary" disabled>載入中…</button>
+      </div>
+    </div>
+    <div class="side">
+      <div id="hintBox" class="card hint" hidden>
+        <h2>💡 提示 <span id="hintUsed" class="muted" style="font-weight:400;font-size:14px"></span></h2>
+        <button id="hintBtn" class="btn blue hbtn" disabled>載入中…</button>
+        <div id="hintList" class="hlist"></div>
+        <div class="hnote">提示一共有三層。找到新的形狀之後，下次的提示會從第一層重新開始。</div>
+      </div>
+      <div class="card shelf">
+        <h2>我的收藏 <span id="shelfCnt"></span></h2>
+        <div id="cubeLine" class="cubeLine" hidden></div>
+        <div id="shelfTabs" class="tabs2" hidden><button data-mode="order">收藏順序</button><button data-mode="family">五連塊家族</button></div>
+        <div id="famView" hidden></div>
+        <div id="collection" class="slots"></div>
+      </div>
+    </div>
+  </main>
+  <footer class="endbar gut"><div class="in">
+    <span class="muted">記得：轉過來、翻過來一樣的，算同一種。</span>
+    <button id="btnLogout2" class="btn small">登出</button>
+  </div></footer>
+</section>
+
+<script>
+/* ===== 共用程式：window.APP ===== */
+(function(){
+  function $(s,root){ return (root||document).querySelector(s); }
+  function $$(s,root){ return Array.prototype.slice.call((root||document).querySelectorAll(s)); }
+  var ESC={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return ESC[c]; }); }
+
+  function callServer(fn){
+    var args=Array.prototype.slice.call(arguments,1);
+    return new Promise(function(res,rej){
+      var done=false;
+      var timer=setTimeout(function(){ if(!done){ done=true;
+        rej(new Error('伺服器超過 20 秒沒有回應，請稍後再試一次')); } },20000);
+      var r=google.script.run
+        .withSuccessHandler(function(v){ if(!done){ done=true; clearTimeout(timer); res(v); } })
+        .withFailureHandler(function(e){ if(!done){ done=true; clearTimeout(timer); rej(e); } });
+      r[fn].apply(r,args);
+    });
+  }
+  function errText(e){ return String((e&&e.message)||e||'未知錯誤').replace(/^Error:\s*/,''); }
+
+  /* --- 35 種六連塊（由 tools/gen-shapes.js 產生，順序固定，編號 = 位置 + 1） --- */
+  var SHOW=["0,0 1,0 2,0 3,0 4,0 5,0","0,0 0,1 1,1 2,1 3,1 4,1","0,0 1,0 2,0 3,0 4,0 1,1","0,0 1,0 1,1 2,1 3,1 4,1","0,0 1,0 2,0 3,0 4,0 2,1","0,0 1,0 2,0 2,1 3,1 4,1","0,0 0,1 0,2 1,2 2,2 3,2","0,0 0,1 1,1 1,2 2,2 3,2","0,0 1,0 2,0 3,0 1,1 1,2","0,0 1,0 2,0 2,1 3,1 2,2","0,0 1,0 1,1 1,2 2,2 3,2","0,0 0,1 1,1 2,1 2,2 3,2","0,0 1,0 1,1 2,1 3,1 2,2","0,0 1,0 1,1 2,1 2,2 3,2","0,0 1,0 1,1 2,1 3,1 1,2","0,0 0,1 1,1 2,1 3,1 0,2","0,0 0,1 1,1 2,1 3,1 1,2","0,0 0,1 1,1 2,1 3,1 2,2","0,0 0,1 1,1 2,1 3,1 3,2","1,0 0,1 1,1 2,1 3,1 2,2","1,0 0,1 1,1 2,1 3,1 1,2","0,0 1,0 0,1 1,1 2,1 3,1","0,0 1,0 2,0 3,0 0,1 2,1","0,0 1,0 2,0 3,0 1,1 2,1","0,0 1,0 2,0 1,1 2,1 3,1","0,0 1,0 2,0 0,1 2,1 3,1","0,0 1,0 2,0 3,0 0,1 3,1","0,0 0,1 1,1 0,2 1,2 2,2","0,0 0,1 1,1 2,1 0,2 1,2","0,0 0,1 1,1 2,1 0,2 2,2","0,0 0,1 1,1 2,1 1,2 2,2","0,0 0,1 2,1 0,2 1,2 2,2","0,0 1,0 0,1 1,1 2,1 1,2","0,0 1,0 1,1 2,1 0,2 1,2","0,0 1,0 2,0 0,1 1,1 2,1"];
+
+  function parse(str){
+    return String(str||'').split(' ').filter(function(p){ return p; })
+      .map(function(p){ var a=p.split(','); return [Number(a[0]),Number(a[1])]; });
+  }
+  function norm(cells){
+    var mx=Infinity,my=Infinity;
+    cells.forEach(function(c){ if(c[0]<mx) mx=c[0]; if(c[1]<my) my=c[1]; });
+    return cells.map(function(c){ return [c[0]-mx,c[1]-my]; })
+      .sort(function(a,b){ return a[1]-b[1]||a[0]-b[0]; });
+  }
+  function key(cells){ return norm(cells).map(function(c){ return c[0]+','+c[1]; }).join(' '); }
+  function rot(cells){ return cells.map(function(c){ return [-c[1],c[0]]; }); }   /* 畫面上順時針 90° */
+  function mir(cells){ return cells.map(function(c){ return [-c[0],c[1]]; }); }   /* 左右翻面 */
+  function canon(cells){
+    var ks=[],s=cells,r;
+    for(r=0;r<4;r++){ ks.push(key(s)); s=rot(s); }
+    s=mir(cells);
+    for(r=0;r<4;r++){ ks.push(key(s)); s=rot(s); }
+    ks.sort(); return ks[0];
+  }
+  var CANON_ID={};
+  SHOW.forEach(function(s,i){ CANON_ID[canon(parse(s))]=i+1; });
+  if(Object.keys(CANON_ID).length!==35) throw new Error('形狀資料有誤：不是 35 種');
+  function idOf(cells){ return CANON_ID[canon(cells)]||0; }
+  function shapeCells(id){ return parse(SHOW[id-1]); }
+
+  /* a 要經過哪一種轉換才會變成 b（依「簡單到複雜」的順序找） */
+  var TF=[
+    {k:'same',how:'',f:function(p){ return p; }},
+    {k:'rot',how:'順時針轉 90°',f:function(p){ return rot(p); }},
+    {k:'rot',how:'轉 180°',f:function(p){ return rot(rot(p)); }},
+    {k:'rot',how:'逆時針轉 90°',f:function(p){ return rot(rot(rot(p))); }},
+    {k:'mir',how:'左右翻面',f:function(p){ return mir(p); }},
+    {k:'mir',how:'上下翻面',f:function(p){ return rot(rot(mir(p))); }},
+    {k:'mirrot',how:'左右翻面，再順時針轉 90°',f:function(p){ return rot(mir(p)); }},
+    {k:'mirrot',how:'左右翻面，再逆時針轉 90°',f:function(p){ return rot(rot(rot(mir(p)))); }}
+  ];
+  function relation(a,b){
+    var kb=key(b);
+    for(var i=0;i<TF.length;i++){ if(key(TF[i].f(a))===kb) return TF[i]; }
+    return null;
+  }
+
+  function shapeSvg(cells,unit,cls,fill){
+    var n=norm(cells),w=0,h=0;
+    n.forEach(function(c){ if(c[0]+1>w) w=c[0]+1; if(c[1]+1>h) h=c[1]+1; });
+    var u=unit||10, out='<svg class="shp '+(cls||'')+'" viewBox="0 0 '+(w*u)+' '+(h*u)+'" width="'+(w*u)+'" height="'+(h*u)+'">';
+    n.forEach(function(c){ out+='<rect x="'+(c[0]*u+.75)+'" y="'+(c[1]*u+.75)+'" width="'+(u-1.5)+'" height="'+(u-1.5)+'" rx="'+(u/6)+'"'+(fill?' style="fill:'+fill+'"':'')+'></rect>'; });
+    return out+'</svg>';
+  }
+  /* 讓形狀放進 maxW x maxH 的格子裡，回傳合適的單位邊長 */
+  function fitUnit(cells,maxW,maxH){
+    var n=norm(cells),w=0,h=0;
+    n.forEach(function(c){ if(c[0]+1>w) w=c[0]+1; if(c[1]+1>h) h=c[1]+1; });
+    return Math.floor(Math.min(maxW/w,maxH/h));
+  }
+
+  function showView(id){
+    $$('.view').forEach(function(v){ v.hidden=(v.id!==id); });
+    window.scrollTo(0,0);
+  }
+  /* 回傳被點的按鈕的 data-v 值 */
+  function modal(html,okText,cancelText,boxClass){
+    return new Promise(function(res){
+      var m=document.createElement('div');
+      m.className='modal';
+      m.innerHTML='<div class="box '+(boxClass||'')+'">'+html+'<div class="btns">'+
+        (cancelText?'<button class="btn" data-v="0">'+esc(cancelText)+'</button>':'')+
+        '<button class="btn primary" data-v="1">'+esc(okText||'確定')+'</button></div></div>';
+      m.addEventListener('click',function(e){
+        var t=e.target, v=null;
+        while(t&&t!==m&&v===null){ v=t.getAttribute&&t.getAttribute('data-v'); t=t.parentNode; }
+        if(v!==null&&v!==undefined){ m.parentNode.removeChild(m); res(v); }
+      });
+      document.body.appendChild(m);
+    });
+  }
+  function ask(msg,okText,cancelText){
+    return modal('<p>'+esc(msg)+'</p>',okText,cancelText||'取消').then(function(v){ return v==='1'; });
+  }
+  var toastTimer=null;
+  function toast(msg){
+    var t=$('#toast');
+    if(!t){ t=document.createElement('div'); t.id='toast'; t.className='toast'; document.body.appendChild(t); }
+    t.textContent=msg; t.hidden=false;
+    clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.hidden=true; },3000);
+  }
+  function ago(ms,now){
+    if(!ms) return '—';
+    var s=Math.max(0,Math.round(((now||Date.now())-ms)/1000));
+    if(s<60) return '剛剛';
+    if(s<3600) return Math.floor(s/60)+' 分鐘前';
+    var d=new Date(ms);
+    if(s<86400) return Math.floor(s/3600)+' 小時前';
+    return (d.getMonth()+1)+'/'+d.getDate()+' '+d.getHours()+':'+('0'+d.getMinutes()).slice(-2);
+  }
+  function store(k,v){ try{ if(v===undefined) return JSON.parse(localStorage.getItem(k)||'null'); localStorage.setItem(k,JSON.stringify(v)); }catch(e){ return null; } }
+  function unstore(k){ try{ localStorage.removeItem(k); }catch(e){} }
+
+  /* 被嵌入協作平台時，頂端留空，避免按鈕被頁首蓋住 */
+  (function(){
+    try{
+      var list=Array.prototype.slice.call((window.location&&window.location.ancestorOrigins)||[]);
+      var own=/^https:[/][/]([a-z0-9-]+[.])*(script[.]google[.]com|googleusercontent[.]com)$/i;
+      if(list.length>2||list.some(function(o){ return !own.test(o); })) document.body.classList.add('embedded');
+    }catch(e){}
+  })();
+
+  /* 12 種五連塊（字母與顏色沿用「五連塊拼拼看」），座標 [x, y] */
+  var PENTOS=[
+    {L:'F',c:'#E2B98F',cells:[[1,0],[2,0],[0,1],[1,1],[1,2]]},
+    {L:'I',c:'#EFA3A6',cells:[[0,0],[0,1],[0,2],[0,3],[0,4]]},
+    {L:'L',c:'#CBC97A',cells:[[0,0],[0,1],[0,2],[0,3],[1,3]]},
+    {L:'N',c:'#A9E8A0',cells:[[1,0],[1,1],[0,2],[1,2],[0,3]]},
+    {L:'P',c:'#C2DE8A',cells:[[0,0],[1,0],[0,1],[1,1],[0,2]]},
+    {L:'T',c:'#93DDBC',cells:[[0,0],[1,0],[2,0],[1,1],[1,2]]},
+    {L:'U',c:'#80CFCB',cells:[[0,0],[2,0],[0,1],[1,1],[2,1]]},
+    {L:'V',c:'#97B9DE',cells:[[0,0],[0,1],[0,2],[1,2],[2,2]]},
+    {L:'W',c:'#A6A8EE',cells:[[0,0],[0,1],[1,1],[1,2],[2,2]]},
+    {L:'X',c:'#B99AE0',cells:[[1,0],[0,1],[1,1],[2,1],[1,2]]},
+    {L:'Y',c:'#C987D8',cells:[[1,0],[0,1],[1,1],[1,2],[1,3]]},
+    {L:'Z',c:'#DE97BF',cells:[[0,0],[1,0],[1,1],[1,2],[2,2]]}
+  ];
+
+  /* 每個六連塊可以由哪些五連塊延伸（拿掉 1 格後剩下的形狀），回傳 PENTOS 的索引，依寶庫順序 */
+  var PENTO_CANON=PENTOS.map(function(p){ return canon(p.cells); });
+  var PARENTS=SHOW.map(function(str){
+    var cells=parse(str), out=[];
+    cells.forEach(function(_,k){
+      var rest=cells.filter(function(_,j){ return j!==k; });
+      if(!isConnected(rest)) return;
+      var pi=PENTO_CANON.indexOf(canon(rest));
+      if(pi>=0&&out.indexOf(pi)<0) out.push(pi);
+    });
+    return out.sort(function(a,b){ return a-b; });
+  });
+  function isConnected(cells){
+    var has={}, seen={}, stack=[cells[0]], n=0;
+    cells.forEach(function(c){ has[c[0]+','+c[1]]=1; });
+    seen[cells[0][0]+','+cells[0][1]]=1;
+    while(stack.length){
+      var c=stack.pop(); n++;
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
+        var k=(c[0]+d[0])+','+(c[1]+d[1]);
+        if(has[k]&&!seen[k]){ seen[k]=1; stack.push([c[0]+d[0],c[1]+d[1]]); }
+      });
+    }
+    return n===cells.length;
+  }
+  function parentsOf(id){ return PARENTS[id-1]||[]; }
+
+  /* 五連塊家族：照學生找到的順序分組。
+     找到的形狀依序處理：能接到「已經有的家族」就接到最早出現的那個家族；不行就開一個新家族（用寶庫順序最前面的五連塊）。
+     還沒找到的形狀接著用同樣的規則分配，只算「還缺幾個」。分過的形狀不再重複出現。 */
+  function families(foundIds){
+    var fams=[], byP={}, home={}, got={}, id;
+    function place(id){
+      var ps=parentsOf(id), f=null, i;
+      for(i=0;i<fams.length&&!f;i++){ if(ps.indexOf(fams[i].p)>=0) f=fams[i]; }
+      if(!f){ f={p:ps[0],found:[],missing:0,elsewhere:0}; fams.push(f); byP[f.p]=f; }
+      home[id]=f; return f;
+    }
+    foundIds.forEach(function(id){ got[id]=1; place(id).found.push(id); });
+    /* 還沒找到的：先接到已經有的家族；剩下的再照寶庫順序開新家族 */
+    var rest=[];
+    for(id=1;id<=SHOW.length;id++){ if(!got[id]) rest.push(id); }
+    while(rest.length){
+      rest=rest.filter(function(id){
+        var ps=parentsOf(id);
+        for(var i=0;i<fams.length;i++){ if(ps.indexOf(fams[i].p)>=0){ fams[i].missing++; home[id]=fams[i]; return false; } }
+        return true;
+      });
+      if(!rest.length) break;
+      var pmin=Infinity;
+      rest.forEach(function(id){ if(parentsOf(id)[0]<pmin) pmin=parentsOf(id)[0]; });
+      var nf={p:pmin,found:[],missing:0,elsewhere:0}; fams.push(nf); byP[pmin]=nf;
+    }
+    /* 也能由這個五連塊延伸、但已經排在前面別的家族的形狀 */
+    for(id=1;id<=SHOW.length;id++){
+      parentsOf(id).forEach(function(pi){ if(byP[pi]&&home[id]!==byP[pi]) byP[pi].elsewhere++; });
+    }
+    var empty=[];
+    PENTOS.forEach(function(_,pi){ if(!byP[pi]) empty.push(pi); });
+    return {fams:fams,empty:empty};
+  }
+
+  window.APP={ PENTOS:PENTOS, parentsOf:parentsOf, families:families, $:$, $$:$$, esc:esc, callServer:callServer, errText:errText,
+    TOTAL:35, SHOW:SHOW, parse:parse, norm:norm, key:key, canon:canon, idOf:idOf, shapeCells:shapeCells,
+    relation:relation, shapeSvg:shapeSvg, fitUnit:fitUnit,
+    showView:showView, modal:modal, ask:ask, toast:toast, ago:ago, store:store, unstore:unstore };
+})();
+</script>
+
+<script>
+/* ===== 學生程式 ===== */
+(function(){
+  var A=window.APP, $=A.$, $$=A.$$, esc=A.esc;
+  var N=8, NEED=6;
+  var grid=[], base=[], cellEls=[], pento=null;
+  var me=null;
+  var roster=null, pickedCls='';
+  var flushing=false, retryTimer=null, tickTimer=null, pollTimer=null, shelfMode='order';
+
+  /* ---------- 登入 ---------- */
+  $('#heroArt').innerHTML=A.shapeSvg(A.shapeCells(33),22,'')+' '+A.shapeSvg(A.shapeCells(9),22,'blue');
+
+  function loadRoster(){
+    A.callServer('getRoster').then(function(r){
+      roster=r; renderClasses();
+      if(r.showTotal) $('#heroText').innerHTML='6 個正方形，邊和邊完整相連，<br>一共可以拼出 <b>35</b> 種不同的形狀。你能全部找出來嗎？';
+      var last=A.store('hexo_last');
+      if(last&&findStudent(last.cls,last.name)){
+        $('#quickBtn').textContent='▶ 繼續：'+last.cls+' '+last.name;
+        $('#quickWrap').hidden=false;
+      }
+    }).catch(function(e){
+      $('#clsList').innerHTML='<span style="color:var(--bad)">名單載入失敗：'+esc(A.errText(e))+'</span> <button class="btn small" id="retryRoster">再試一次</button>';
+      $('#retryRoster').onclick=function(){ $('#clsList').innerHTML='<span class="muted">載入名單中…</span>'; loadRoster(); };
+    });
+  }
+  function findStudent(cls,name){
+    if(!roster) return false;
+    return roster.classes.some(function(c){ return c.cls===cls&&c.names.indexOf(name)>=0; });
+  }
+  function renderClasses(){
+    $('#clsList').innerHTML=roster.classes.map(function(c){
+      return '<button class="btn'+(c.cls===pickedCls?' on':'')+'" data-cls="'+esc(c.cls)+'">'+esc(c.cls)+'</button>';
+    }).join('')||'<span class="muted">名單是空的，請老師在試算表「名單」填入學生</span>';
+  }
+  $('#clsList').addEventListener('click',function(e){
+    var cls=e.target.getAttribute&&e.target.getAttribute('data-cls');
+    if(!cls) return;
+    pickedCls=cls; renderClasses();
+    var c=roster.classes.filter(function(x){ return x.cls===cls; })[0];
+    $('#nameList').innerHTML=c.names.map(function(n){ return '<button class="btn" data-name="'+esc(n)+'">'+esc(n)+'</button>'; }).join('');
+    $('#nameStep').hidden=false;
+  });
+  $('#nameList').addEventListener('click',function(e){
+    var name=e.target.getAttribute&&e.target.getAttribute('data-name');
+    if(!name) return;
+    A.ask('你是 '+pickedCls+' 班的「'+name+'」嗎？','是我，開始','不是').then(function(ok){ if(ok) login(pickedCls,name,e.target); });
+  });
+  $('#quickBtn').addEventListener('click',function(){
+    var last=A.store('hexo_last'); if(last) login(last.cls,last.name,$('#quickBtn'));
+  });
+
+  function login(cls,name,btn){
+    var old=btn.textContent; btn.disabled=true; btn.textContent='登入中…';
+    A.callServer('studentLogin',cls,name).then(function(st){
+      btn.disabled=false; btn.textContent=old;
+      A.store('hexo_last',{cls:cls,name:name});
+      me={cls:cls,name:name,found:[],hintCounts:[0,0,0],round:null,cubes:[],hintsEnabled:false,showTotal:false,assembleEnabled:false,showCubeTotal:false,notesEnabled:false,wallEnabled:false,minesEnabled:false,celebrated:false};
+      shelfMode='order';
+      applyState(st,true);
+      /* 合併這台平板上還沒存到雲端的紀錄 */
+      pending().forEach(function(p){
+        if(p.kind==='cube'){ if(me.cubes.indexOf(p.id)<0) me.cubes.push(p.id); }
+        else if(!foundById(p.id)){ me.found.push(p); me.round=null; }
+      });
+      me.celebrated=me.found.length>=A.TOTAL;
+      clearBoard();
+      say('info','點方格放方塊（也可以用手指拖著畫），放好 6 格後按「送出」。');
+      $('#whoName').textContent=cls+' '+name;
+      A.showView('appView');
+      renderAll(-1);
+      flushPending();
+      clearInterval(pollTimer); pollTimer=setInterval(poll,30000);
+    }).catch(function(e){
+      btn.disabled=false; btn.textContent=old;
+      A.modal('<p>登入失敗：'+esc(A.errText(e))+'</p>','知道了');
+    });
+  }
+  function applyState(st,withFound){
+    if(withFound){
+      (st.found||[]).forEach(function(f){ if(!foundById(f.id)) me.found.push({id:f.id,cells:f.cells,t:f.t}); });
+    }
+    if(st.hintCounts) me.hintCounts=st.hintCounts;
+    if(st.round!==undefined) me.round=st.round;
+    if(st.hintsEnabled!==undefined) me.hintsEnabled=st.hintsEnabled;
+    if(st.showTotal!==undefined) me.showTotal=st.showTotal;
+    if(st.assembleEnabled!==undefined) me.assembleEnabled=st.assembleEnabled;
+    if(st.showCubeTotal!==undefined) me.showCubeTotal=st.showCubeTotal;
+    if(st.notesEnabled!==undefined) me.notesEnabled=st.notesEnabled;
+    if(st.wallEnabled!==undefined) me.wallEnabled=st.wallEnabled;
+    if(st.minesEnabled!==undefined) me.minesEnabled=st.minesEnabled;
+    if(st.cubes) st.cubes.forEach(function(id){ if(me.cubes.indexOf(id)<0) me.cubes.push(id); });
+  }
+  function logout(){
+    var go=function(){
+      clearInterval(tickTimer); clearInterval(pollTimer); clearTimeout(retryTimer);
+      me=null; pickedCls=''; $('#nameStep').hidden=true;
+      if(roster){ renderClasses(); var last=A.store('hexo_last');
+        if(last){ $('#quickBtn').textContent='▶ 繼續：'+last.cls+' '+last.name; $('#quickWrap').hidden=false; } }
+      A.showView('loginView');
+    };
+    if(pending().length) A.ask('還有 '+pending().length+' 個形狀沒存到雲端（這台平板有暫存，下次登入會自動補存）。確定要登出嗎？','登出','先不要').then(function(ok){ if(ok) go(); });
+    else go();
+  }
+  $('#btnLogout').addEventListener('click',logout);
+  $('#btnLogout2').addEventListener('click',logout);
+
+  /* ---------- 拼板 ---------- */
+  (function buildBoard(){
+    var b=$('#board'), html='';
+    for(var i=0;i<N*N;i++){ html+='<div class="c" data-i="'+i+'"></div>'; grid.push(0); base.push(''); }
+    b.innerHTML=html;
+    cellEls=$$('.c',b);
+  })();
+  function onCount(){ var n=0; for(var i=0;i<grid.length;i++) n+=grid[i]; return n; }
+  function renderBoard(){
+    for(var i=0;i<grid.length;i++){
+      cellEls[i].className='c'+(grid[i]?' on':'');
+      cellEls[i].style.background=(grid[i]&&base[i])?base[i]:'';
+    }
+    var n=onCount();
+    $('#cnt').textContent=n+' / 6 格';
+    $('#cnt').className='cnt'+(n===NEED?' full':'');
+  }
+  function clearBoard(){ for(var i=0;i<grid.length;i++){ grid[i]=0; base[i]=''; } pento=null; renderBoard(); }
+  /* 把五連塊放到拼板中央 */
+  function placePento(p){
+    clearBoard();
+    var w=0,h=0;
+    p.cells.forEach(function(c){ if(c[0]+1>w) w=c[0]+1; if(c[1]+1>h) h=c[1]+1; });
+    var ox=Math.floor((N-w)/2), oy=Math.floor((N-h)/2), idx=[];
+    p.cells.forEach(function(c){ var i=(c[1]+oy)*N+(c[0]+ox); grid[i]=1; base[i]=p.c; idx.push(i); });
+    pento={p:p,idx:idx};
+    renderBoard();
+  }
+  function pentoIntact(){
+    return !!pento&&pento.idx.every(function(i){ return grid[i]&&base[i]; });
+  }
+  function points(){
+    var p=[]; for(var i=0;i<grid.length;i++) if(grid[i]) p.push([i%N,Math.floor(i/N)]); return p;
+  }
+
+  var painting=false, mode=1, warned=false;
+  function cellAt(x,y){
+    var el=document.elementFromPoint(x,y);
+    if(el&&el.parentNode===$('#board')&&el.getAttribute('data-i')!==null) return Number(el.getAttribute('data-i'));
+    return -1;
+  }
+  function paint(i){
+    if(i<0||grid[i]===mode) return;
+    if(mode===1&&onCount()>=NEED){
+      if(!warned){ warned=true; say('warn','最多只能放 6 格喔！想換位置，先點一下要拿掉的方塊。'); shake(); }
+      return;
+    }
+    grid[i]=mode; if(!mode) base[i]=''; renderBoard();
+  }
+  function startAt(x,y){
+    var i=cellAt(x,y); if(i<0) return false;
+    painting=true; warned=false; mode=grid[i]?0:1; paint(i); return true;
+  }
+  function moveAt(x,y){ if(painting) paint(cellAt(x,y)); }
+  function stop(){ painting=false; }
+  var board=$('#board');
+  if(window.PointerEvent){
+    board.addEventListener('pointerdown',function(e){ if(startAt(e.clientX,e.clientY)) e.preventDefault(); });
+    document.addEventListener('pointermove',function(e){ moveAt(e.clientX,e.clientY); });
+    document.addEventListener('pointerup',stop);
+    document.addEventListener('pointercancel',stop);
+  }else{
+    board.addEventListener('touchstart',function(e){ var t=e.touches[0]; if(startAt(t.clientX,t.clientY)) e.preventDefault(); },{passive:false});
+    board.addEventListener('touchmove',function(e){ var t=e.touches[0]; moveAt(t.clientX,t.clientY); e.preventDefault(); },{passive:false});
+    board.addEventListener('touchend',stop);
+    board.addEventListener('mousedown',function(e){ startAt(e.clientX,e.clientY); });
+    document.addEventListener('mousemove',function(e){ moveAt(e.clientX,e.clientY); });
+    document.addEventListener('mouseup',stop);
+  }
+  function shake(){ board.classList.remove('shake'); void board.offsetWidth; board.classList.add('shake'); }
+
+  $('#btnClear').addEventListener('click',function(){ clearBoard(); say('info','清空了，重新拼一個吧！'); });
+
+  /* ---------- 送出與判斷 ---------- */
+  function components(pts){
+    var left={}, groups=[];
+    pts.forEach(function(p){ left[p[0]+','+p[1]]=p; });
+    Object.keys(left).forEach(function(k){
+      if(!left[k]) return;
+      var g=[], stack=[left[k]]; left[k]=null;
+      while(stack.length){
+        var p=stack.pop(); g.push(p);
+        [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
+          var nk=(p[0]+d[0])+','+(p[1]+d[1]);
+          if(left[nk]){ stack.push(left[nk]); left[nk]=null; }
+        });
+      }
+      groups.push(g);
+    });
+    return groups;
+  }
+  function foundById(id){
+    for(var i=0;i<me.found.length;i++) if(me.found[i].id===id) return {f:me.found[i],no:i+1};
+    return null;
+  }
+  function say(kind,html){ var m=$('#msg'); m.className='msg '+kind; m.innerHTML=html; }
+
+  $('#btnSubmit').addEventListener('click',function(){
+    if(!me) return;
+    var pts=points();
+    if(pts.length<NEED){ say('warn','還差 <b>'+(NEED-pts.length)+'</b> 格。六連塊要剛好 6 個方塊。'); shake(); return; }
+    var groups=components(pts);
+    if(groups.length>1){
+      groups.sort(function(a,b){ return b.length-a.length; });
+      groups.slice(1).forEach(function(g){ g.forEach(function(p){ var el=cellEls[p[1]*N+p[0]]; el.style.background=''; el.classList.add('bad'); }); });
+      setTimeout(renderBoard,1500);
+      say('warn','有方塊沒有連在一起（紅色的那些）。6 個方塊要「邊和邊」相連，只碰到角不算喔！');
+      shake(); return;
+    }
+    var id=A.idOf(pts);
+    var hit=foundById(id);
+    if(hit){ showDuplicate(pts,hit); return; }
+    var cellsStr=A.key(pts);
+    var rec={id:id,cells:cellsStr,t:Date.now()};
+    me.found.push(rec);
+    addPending(rec);
+    var n=me.found.length;
+    var wasHint=!!(me.round&&me.round.layer>=2&&me.round.target===id);
+    me.round=null; shelfMode='order';
+    var keep=pentoIntact()?pento.p:null;
+    if(keep) placePento(keep); else clearBoard();
+    renderAll(n);
+    if(n>=A.TOTAL){ celebrate(); }
+    else say('ok','<b class="t">🎉 找到新形狀！</b> 這是你的第 <b>'+n+'</b> 種'+
+      (me.showTotal?'，還剩 <b>'+(A.TOTAL-n)+'</b> 種。':'。還有別的嗎？')+
+      (wasHint?'（提示的形狀被你拼出來了！）':'')+
+      (keep?'<br>已經幫你把 <b>'+keep.L+'</b> 形五連塊放回去，換個位置再加 1 格試試！':''));
+    flushPending();
+  });
+
+  function showDuplicate(pts,hit){
+    var rel=A.relation(pts,A.parse(hit.f.cells));
+    var no=hit.no, txt, tip='';
+    if(!rel||rel.k==='same'){
+      txt='這個和你的<b>第 '+no+' 號</b>一模一樣，只是擺的位置不同。';
+    }else if(rel.k==='rot'){
+      txt='這是你<b>第 '+no+' 號</b>「旋轉」後的樣子！';
+      tip='把現在拼的<b>'+rel.how+'</b>，就和第 '+no+' 號一樣了。';
+    }else if(rel.k==='mir'){
+      txt='這是你<b>第 '+no+' 號</b>的「鏡像」（翻面）！';
+      tip='把現在拼的<b>'+rel.how+'</b>，就和第 '+no+' 號一樣了。';
+    }else{
+      txt='這是你<b>第 '+no+' 號</b>「翻面再旋轉」後的樣子！';
+      tip='把現在拼的<b>'+rel.how+'</b>，就和第 '+no+' 號一樣了。';
+    }
+    var cmp='<div class="cmp"><div class="box">'+A.shapeSvg(pts,14,'')+'<div class="lab">現在拼的</div></div>'+
+      '<span class="arrow">'+(rel&&rel.how?esc(rel.how)+' →':'＝')+'</span>'+
+      '<div class="box">'+A.shapeSvg(A.parse(hit.f.cells),14,'')+'<div class="lab">第 '+no+' 號</div></div></div>';
+    say('dup','<b class="t">重複了！</b> '+txt+cmp+(tip?tip+'<br>':'')+'<small>轉過來、翻過來一樣的，算同一種六連塊。換個形狀試試！</small>');
+    shake();
+    var slot=$((shelfMode==='family'?'#famView':'#collection')+' .slot[data-no="'+no+'"]');
+    if(slot){ slot.classList.remove('pulse'); void slot.offsetWidth; slot.classList.add('pulse');
+      setTimeout(function(){ slot.classList.remove('pulse'); },3200); }
+  }
+
+  function hintsUsed(){ return me.hintCounts[0]+me.hintCounts[1]+me.hintCounts[2]; }
+  function hintText(){ return '第一層 '+me.hintCounts[0]+' 次、第二層 '+me.hintCounts[1]+' 次、第三層 '+me.hintCounts[2]+' 次'; }
+  function celebrate(){
+    renderDone();
+    say('ok','<b class="t">🏆 35 種全部找齊了！</b>');
+    if(me.celebrated) return;
+    me.celebrated=true;
+    var h=hintsUsed();
+    A.modal('<div class="trophy">🏆</div><h2 style="margin:10px 0">35 種全部找齊了！</h2>'+
+      (me.showTotal?'':'<p>答案揭曉：六連塊一共就是 <b>35</b> 種！</p>')+
+      (h===0?'<p>完全沒有用提示，靠自己全部找出來，太厲害了！</p>':'<p>你用的提示：<br><b>'+hintText()+'</b></p>'),'好耶！');
+  }
+
+  /* ---------- 畫面更新 ---------- */
+  function renderAll(newNo){
+    var n=me.found.length, done=n>=A.TOTAL, showAll=me.showTotal||done;
+    $('#progTxt').textContent=n+' / '+(showAll?A.TOTAL:'?');
+    $('#shelfCnt').textContent=showAll?('已找到 '+n+' 種，還剩 '+(A.TOTAL-n)+' 種'):('已找到 '+n+' 種，一共有幾種呢？');
+    var html='', slots=showAll?A.TOTAL:n+1;
+    for(var i=0;i<slots;i++){
+      var f=me.found[i];
+      if(f){
+        html+=slotHtml(f,i+1,newNo);
+      }else if(!showAll){
+        html+='<div class="slot ask">?</div>';
+      }else{
+        html+='<div class="slot"><span class="no">'+(i+1)+'</span></div>';
+      }
+    }
+    $('#collection').innerHTML=html;
+    $('#btnNotes').hidden=!me.notesEnabled;
+    $('#btnMines').hidden=!me.minesEnabled;
+    /* 提示進行中才看得到「五連塊家族」分頁 */
+    if(!me.round) shelfMode='order';
+    $('#shelfTabs').hidden=!me.round;
+    A.$$('#shelfTabs button').forEach(function(b){ b.className=(b.getAttribute('data-mode')===shelfMode?'on':''); });
+    $('#collection').hidden=(shelfMode==='family');
+    $('#famView').hidden=(shelfMode!=='family');
+    if(shelfMode==='family') renderFamilies(newNo);
+    var cl=$('#cubeLine');
+    cl.hidden=!(me.assembleEnabled||me.cubes.length);
+    if(!cl.hidden){
+      cl.innerHTML='🧊 已摺成正方體：<b>'+me.cubes.length+'</b> '+(me.showCubeTotal?'/ 11 ':'/ ? ')+'種'+
+        (me.assembleEnabled?'<br>點收藏裡的形狀，就能拿去組裝，看看能不能摺成正方體。':'');
+    }
+    renderDone();
+    renderHints();
+  }
+  function slotHtml(f,no,newNo){
+    var c=A.parse(f.cells);
+    return '<div class="slot got'+(no===newNo?' new':'')+(me.assembleEnabled?' tap':'')+'" data-no="'+no+'"><span class="no">'+no+'</span>'+
+      A.shapeSvg(c,A.fitUnit(c,58,50),'')+
+      (me.cubes.indexOf(f.id)>=0?'<span class="cb" title="已摺成正方體">🧊</span>':'')+
+      (me.assembleEnabled?'<span class="bx">📦組裝</span>':'')+'</div>';
+  }
+  /* 第一層提示：依五連塊家族排列收藏，並顯示每個家族還缺幾個 */
+  function renderFamilies(newNo){
+    var ids=me.found.map(function(f){ return f.id; });
+    var r=A.families(ids), html='';
+    r.fams.forEach(function(fm){
+      var p=A.PENTOS[fm.p], slots='';
+      fm.found.forEach(function(id){ var h=foundById(id); slots+=slotHtml(h.f,h.no,newNo); });
+      for(var k=0;k<fm.missing;k++) slots+='<div class="slot ask">?</div>';
+      html+='<div class="fam"><div class="famHead">'+A.shapeSvg(p.cells,12,'',p.c)+'<b>'+p.L+' 家族</b>'+
+        '<span class="cnt2">已找到 '+fm.found.length+' 個'+(fm.missing?'，<em>還缺 '+fm.missing+' 個</em>':'，✓ 全部找到了')+'</span></div>'+
+        '<div class="slots">'+slots+'</div>'+
+        (fm.elsewhere?'<div class="famNote">還有一些從 '+p.L+' 延伸出的形狀已經排在前面了，所以不再重複顯示。</div>':'')+'</div>';
+    });
+    r.empty.forEach(function(pi){
+      var p=A.PENTOS[pi];
+      html+='<div class="fam empty"><div class="famHead">'+A.shapeSvg(p.cells,12,'',p.c)+'<b>'+p.L+' 家族</b></div>'+
+        '<div class="famNote">它延伸出的形狀都已經排在前面了，所以不再重複顯示。</div></div>';
+    });
+    $('#famView').innerHTML=html;
+  }
+  $('#shelfTabs').addEventListener('click',function(e){
+    var m=e.target.getAttribute&&e.target.getAttribute('data-mode');
+    if(!m||!me) return;
+    shelfMode=m; renderAll(-1);
+  });
+  function renderDone(){
+    var done=me.found.length>=A.TOTAL;
+    $('#doneBanner').hidden=!done;
+    if(done){
+      var h=hintsUsed();
+      $('#doneText').textContent='🏆 你已經找齊 35 種六連塊！'+(h===0?'完全沒有用提示！':'使用提示：'+hintText());
+    }
+  }
+  function renderHints(){
+    var show=me.hintsEnabled;
+    $('#hintBox').hidden=!show;
+    if(!show) return;
+    $('#hintUsed').textContent=hintsUsed()?'已用：'+hintText():'';
+    var r=me.round, html='';
+    if(r&&r.layer>=1){
+      html+='<div class="hlayer"><div class="grow"><b>第一層</b>：收藏已經按「五連塊家族」排好了。看看哪個家族還缺形狀，從那個五連塊延伸看看！</div>'+
+        '<button class="btn small" data-act="fam">看家族排列</button></div>';
+    }
+    if(r&&r.layer>=2&&r.target){
+      html+='<div class="hlayer"><div class="grow"><b>第二層</b>：寶庫裡有 ⭐ 外框的五連塊，都可以再加 1 格，變成同一個你還沒找到的六連塊。</div>'+
+        '<button class="btn small" data-act="box">打開寶庫</button></div>';
+    }
+    if(r&&r.layer>=3&&r.target){
+      html+='<div class="hlayer">'+A.shapeSvg(A.shapeCells(r.target),13,'ghost')+'<div class="grow"><b>第三層</b>：拼拼看這個形狀（可以轉向或翻面）。</div></div>';
+    }
+    $('#hintList').innerHTML=html;
+    renderHintBtn();
+  }
+  function renderHintBtn(){
+    if(!me) return;
+    var b=$('#hintBtn');
+    if(b.getAttribute('data-busy')) return;
+    if(me.found.length>=A.TOTAL){ b.disabled=true; b.textContent='已經全部找齊了'; return; }
+    b.disabled=false; b.textContent='💡 我需要提示';
+  }
+  $('#hintList').addEventListener('click',function(e){
+    var act=e.target.getAttribute&&e.target.getAttribute('data-act');
+    if(act==='fam'){ shelfMode='family'; renderAll(-1); scrollToShelf(); }
+    if(act==='box') openTreasure();
+  });
+  function scrollToShelf(){
+    var el=$('#shelfTabs');
+    if(el&&el.scrollIntoView) el.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  /* 依層顯示提示；fresh=false 代表還在同一層 */
+  function showLayer(layer,fresh){
+    var head=fresh?'<b class="t">💡 第'+['一','二','三'][layer-1]+'層提示</b> ':'<b class="t">💡 還是這個提示，再試試看！</b> ';
+    renderHints();
+    if(layer===1){
+      shelfMode='family'; renderAll(-1); scrollToShelf();
+      say('info',head+'收藏已經按「五連塊家族」排好了。看看哪個家族還缺形狀，從那個五連塊延伸看看！');
+    }else if(layer===2){
+      say('info',head+'寶庫裡有 ⭐ 外框的五連塊，都可以再加 1 格，變成同一個你還沒找到的六連塊！');
+      openTreasure();
+    }else{
+      say('info',head+'試著拼出提示卡上虛線的形狀（可以轉向或翻面）。');
+    }
+  }
+  $('#hintBtn').addEventListener('click',function(){
+    var b=$('#hintBtn');
+    A.ask('要看提示嗎？','看提示','再想想').then(function(ok){
+      if(!ok||!me) return;
+      b.setAttribute('data-busy','1'); b.disabled=true; b.textContent='取得提示中…';
+      var ids=me.found.map(function(f){ return f.id; });
+      A.callServer('useHint',me.cls,me.name,ids).then(function(r){
+        b.removeAttribute('data-busy');
+        if(r.state&&r.state.hintCounts) me.hintCounts=r.state.hintCounts;
+        if(r.state&&r.state.hintsEnabled!==undefined) me.hintsEnabled=r.state.hintsEnabled;
+        if(r.ok){
+          me.round={layer:r.layer,target:r.target};
+          showLayer(r.layer,r.fresh);
+        }else{
+          renderHints();
+          say('warn',esc(r.msg));
+        }
+      }).catch(function(e){
+        b.removeAttribute('data-busy'); renderHintBtn();
+        say('warn','提示取得失敗：'+esc(A.errText(e)));
+      });
+    });
+  });
+  function poll(){
+    if(!me) return;
+    A.callServer('getStatus',me.cls,me.name).then(function(r){
+      if(!me) return;
+      var was=me.hintsEnabled, wasTotal=me.showTotal, wasAsm=me.assembleEnabled, wasCube=me.showCubeTotal;
+      me.hintsEnabled=r.hintsEnabled;
+      me.showTotal=!!r.showTotal;
+      me.assembleEnabled=!!r.assembleEnabled;
+      me.showCubeTotal=!!r.showCubeTotal;
+      var wasNotes=me.notesEnabled, wasWall=me.wallEnabled;
+      me.notesEnabled=!!r.notesEnabled; me.wallEnabled=!!r.wallEnabled;
+      if(!wasNotes&&me.notesEnabled) A.toast('📒 老師開放「展開圖特徵手札」了！按右上角的按鈕開始寫');
+      if(!wasWall&&me.wallEnabled) A.toast('🧱 臆測牆開放了！可以看同學的臆測並留言');
+      if(wasNotes!==me.notesEnabled){ $('#btnNotes').hidden=!me.notesEnabled; if(!me.notesEnabled&&!$('#notesView').hidden) A.showView('appView'); }
+      if(wasWall!==me.wallEnabled){ var tw=$('#nbTabWall'); if(tw) tw.hidden=!me.wallEnabled; }
+      var wasMines=me.minesEnabled; me.minesEnabled=!!r.minesEnabled;
+      if(!wasMines&&me.minesEnabled) A.toast('💣 老師開放「展開圖組裝踩地雷」了！按右上角的按鈕挑戰');
+      if(wasMines!==me.minesEnabled) $('#btnMines').hidden=!me.minesEnabled;
+      if(!wasAsm&&me.assembleEnabled) A.toast('📦 老師開放組裝了！點收藏裡的形狀試試看');
+      if(!wasCube&&me.showCubeTotal) A.toast('📣 答案揭曉：正方體展開圖一共有 11 種！');
+      if(wasAsm!==me.assembleEnabled||wasCube!==me.showCubeTotal) renderAll(-1);
+      if(!was&&r.hintsEnabled) A.toast('💡 老師開放提示了！');
+      if(!wasTotal&&me.showTotal&&me.found.length<A.TOTAL) A.toast('📣 答案揭曉：六連塊一共有 35 種！');
+      if(was!==r.hintsEnabled) renderHints();
+      if(wasTotal!==me.showTotal) renderAll(-1);
+    }).catch(function(){});
+  }
+
+  /* ---------- 存檔（先存這台平板，再送雲端） ---------- */
+  function pkey(){ return 'hexo_pending|'+me.cls+'|'+me.name; }
+  function pending(){ return (me&&A.store(pkey()))||[]; }
+  function addPending(rec){ var p=pending(); p.push(rec); A.store(pkey(),p); }
+  function removePending(rec){
+    var p=pending().filter(function(x){ return !(x.id===rec.id&&(x.kind||'found')===(rec.kind||'found')); });
+    if(p.length) A.store(pkey(),p); else A.unstore(pkey());
+  }
+  function setSync(kind,text){ var s=$('#sync'); s.className='sync'+(kind==='bad'?' bad':''); s.textContent=text; }
+  function flushPending(){
+    if(!me||flushing) return;
+    var p=pending();
+    if(!p.length){ setSync('ok','☁ 已存檔'); return; }
+    flushing=true; setSync('ok','☁ 存檔中…');
+    var who=me, rec=p[0];
+    var call=rec.kind==='cube'?A.callServer('saveCube',who.cls,who.name,rec.id):A.callServer('saveFound',who.cls,who.name,rec.id,rec.cells);
+    call.then(function(r){
+      flushing=false;
+      if(me!==who) return;
+      removePending(rec);
+      if(r&&r.hintsEnabled!==undefined&&r.hintsEnabled!==me.hintsEnabled){ me.hintsEnabled=r.hintsEnabled; renderHints(); }
+      flushPending();
+    }).catch(function(e){
+      flushing=false;
+      if(me!==who) return;
+      setSync('bad','⚠ 有 '+pending().length+' 個還沒存到雲端，會自動重試');
+      clearTimeout(retryTimer); retryTimer=setTimeout(flushPending,15000);
+    });
+  }
+
+  /* ---------- 五連塊寶庫 ---------- */
+  $('#btnPento').addEventListener('click',function(){ openTreasure(); });
+  /* 第二層提示進行中時，寶庫會把「能延伸成目標形狀」的五連塊加上外框 */
+  function openTreasure(){
+    var hl=(me&&me.round&&me.round.layer>=2&&me.round.target)?A.parentsOf(me.round.target):[];
+    var cards=A.PENTOS.map(function(p,i){
+      return '<div class="pcard'+(hl.indexOf(i)>=0?' hl':'')+'" data-v="'+p.L+'">'+A.shapeSvg(p.cells,13,'',p.c)+'<b>'+p.L+'</b></div>';
+    }).join('');
+    A.modal('<h2>🧰 五連塊寶庫</h2><p class="sub">還記得 12 種五連塊嗎？選一個放到拼板上，再加 1 格就變成六連塊！</p>'+
+      (hl.length?'<div class="hlnote">💡 有 ⭐ 藍色外框的五連塊，都可以再加 1 格，變成<b>同一個</b>你還沒找到的六連塊。選一個試試看！</div>':'')+
+      '<div class="pgrid">'+cards+'</div>','關閉',null,'wide').then(function(v){
+      var p=A.PENTOS.filter(function(x){ return x.L===v; })[0];
+      if(!p) return;
+      placePento(p);
+      say('info','已放上 <b>'+p.L+'</b> 形五連塊（彩色的部分）。再加 <b>1</b> 格，就變成六連塊！加在不同的位置，會變出不同的形狀嗎？');
+    });
+  }
+
+  /* ---------- 組裝工作台的入口 ---------- */
+  function onSlotClick(e){
+    if(!me||!me.assembleEnabled) return;
+    var t=e.target;
+    while(t&&t!==this&&!(t.getAttribute&&t.getAttribute('data-no'))) t=t.parentNode;
+    if(!t||t===this) return;
+    var no=Number(t.getAttribute('data-no')), f=me.found[no-1];
+    if(!f||!A.openFold) return;
+    A.openFold({id:f.id,cells:f.cells,no:no,already:me.cubes.indexOf(f.id)>=0});
+  }
+  $('#collection').addEventListener('click',onSlotClick);
+  $('#famView').addEventListener('click',onSlotClick);
+  /* 組裝工作台摺成正方體時呼叫 */
+  A.onCubeSolved=function(id){
+    if(!me) return null;
+    var isNew=me.cubes.indexOf(id)<0;
+    if(isNew){ me.cubes.push(id); addPending({kind:'cube',id:id,t:Date.now()}); flushPending(); }
+    return {isNew:isNew,count:me.cubes.length,showCubeTotal:me.showCubeTotal};
+  };
+  A.onFoldClosed=function(){ if(me) renderAll(-1); };
+  A.getMe=function(){ return me; };
+  $('#btnNotes').addEventListener('click',function(){ if(me&&me.notesEnabled&&A.openNotebook) A.openNotebook(); });
+  $('#btnMines').addEventListener('click',function(){ if(me&&me.minesEnabled&&A.openMines) A.openMines(); });
+
+  loadRoster();
+  window.APP_MAIN_OK=true;
+  $('#btnSubmit').disabled=false; $('#btnSubmit').textContent='送出';
+  $('#btnClear').disabled=false;
+  $('#btnPento').disabled=false;
+  $('#hintBtn').textContent='';
+})();
+</script>
+
+<!-- ============ 教師登入 ============ -->
+<section id="teacherLoginView" class="view" hidden>
+  <div class="card">
+    <h2>老師後台</h2>
+    <input id="tPw" type="password" placeholder="教師密碼" autocomplete="off">
+    <div class="row" style="margin-top:0">
+      <button id="tBack" class="btn">返回</button>
+      <span style="flex:1"></span>
+      <button id="tLogin" class="btn primary" disabled>載入中…</button>
+    </div>
+    <div id="tErr" style="color:var(--bad);margin-top:10px" hidden></div>
+  </div>
+</section>
+
+<!-- ============ 教師後台 ============ -->
+<section id="teacherView" class="view" hidden>
+  <nav><div class="in gut">
+    <div class="who"><b>老師後台</b><span id="tUpdated" class="sync"></span></div>
+    <div class="acts">
+      <button id="tRefresh" class="btn small">重新整理</button>
+      <button id="tLogout" class="btn small">登出</button>
+    </div>
+  </div></nav>
+  <main class="tmain gut">
+    <div class="sum" id="tSum"></div>
+
+    <div class="card">
+      <h2 style="font-size:17px;margin-bottom:10px">🎛 學生畫面設定 <span class="muted" style="font-size:13px;font-weight:400">（切換後，學生畫面約 30 秒內會自動更新）</span></h2>
+      <div class="switch">
+        <b style="min-width:5em">💡 提示</b>
+        <span id="tHintState" class="state"></span>
+        <button id="tHintToggle" class="btn"></button>
+        <span class="muted" style="font-size:14px">三層提示：① 收藏按五連塊家族排列 ② 寶庫標出能延伸的五連塊 ③ 直接給形狀。按提示後超過 1 分鐘仍沒找到新形狀，下次再按才會進到下一層（學生看不到倒數）；找到新形狀後回到第一層。沒有次數上限。</span>
+      </div>
+      <div class="switch" style="margin-top:12px;padding-top:12px;border-top:1px solid #f0ebe1">
+        <b style="min-width:5em">🔢 總數</b>
+        <span id="tTotalState" class="state"></span>
+        <button id="tTotalToggle" class="btn"></button>
+        <span class="muted" style="font-size:14px">關閉時學生看到「? 種」，可以先讓學生猜猜看；公開後學生會看到「一共 35 種」。學生找齊時一定會揭曉。</span>
+      </div>
+      <div class="switch" style="margin-top:12px;padding-top:12px;border-top:1px solid #f0ebe1">
+        <b style="min-width:5em">📦 組裝</b>
+        <span id="tAsmState" class="state"></span>
+        <button id="tAsmToggle" class="btn"></button>
+        <span class="muted" style="font-size:14px">開放後，學生點收藏裡的六連塊，就能用 3D 摺摺看能不能變成正方體。</span>
+      </div>
+      <div class="switch" style="margin-top:12px;padding-top:12px;border-top:1px solid #f0ebe1">
+        <b style="min-width:5em">🧊 展開圖總數</b>
+        <span id="tCubeState" class="state"></span>
+        <button id="tCubeToggle" class="btn"></button>
+        <span class="muted" style="font-size:14px">關閉時學生看到「已摺成正方體：N / ? 種」；公開後顯示「/ 11 種」。</span>
+      </div>
+      <div class="switch" style="margin-top:12px;padding-top:12px;border-top:1px solid #f0ebe1">
+        <b style="min-width:5em">📒 特徵手札</b>
+        <span id="tNoteState" class="state"></span>
+        <button id="tNoteToggle" class="btn"></button>
+        <span class="muted" style="font-size:14px">開放後，學生可以用臆測牆的四個步驟寫「展開圖特徵手札」，可以寫很多則。</span>
+      </div>
+      <div class="switch" style="margin-top:12px;padding-top:12px;border-top:1px solid #f0ebe1">
+        <b style="min-width:5em">🧱 臆測牆</b>
+        <span id="tWallState" class="state"></span>
+        <button id="tWallToggle" class="btn"></button>
+        <span class="muted" style="font-size:14px">開放後，學生可以看到全班的臆測，並在便利貼下留言提問。</span>
+      </div>
+      <div class="switch" style="margin-top:12px;padding-top:12px;border-top:1px solid #f0ebe1">
+        <b style="min-width:5em">💣 踩地雷</b>
+        <span id="tMineState" class="state"></span>
+        <button id="tMineToggle" class="btn"></button>
+        <span class="muted" style="font-size:14px">開放後，學生從自己的收藏挑出正方體展開圖，點錯就踩到地雷；有全班排行榜。</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:17px;margin-bottom:10px">📒 展開圖特徵手札</h2>
+      <div class="switch">
+        <span id="tNoteSum" class="muted"></span>
+        <button id="tOpenRead" class="btn">📖 閱讀手札</button>
+        <button id="tOpenWall" class="btn primary">📽 投影模式</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:17px;margin-bottom:6px">全班進度</h2>
+      <div class="muted" style="font-size:13px;margin-bottom:8px">點學生名字可以看他找到了哪些形狀（藍色＝已經摺成正方體）。畫面每 30 秒自動更新。</div>
+      <div class="tablewrap"><table class="prog" id="tTable"></table></div>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:17px;margin-bottom:6px">每一種形狀有幾人找到</h2>
+      <div class="muted" style="font-size:13px;margin-bottom:8px">顏色越淡，代表越少人找到，適合拿來全班討論。🧊＝正方體展開圖（11 種），後面的數字是成功摺出的人數。</div>
+      <div class="mini stat" id="tStat"></div>
+    </div>
+  </main>
+  <footer class="endbar gut"><div class="in">
+    <span class="muted">資料存在試算表的「進度」「提示紀錄」「組裝紀錄」「臆測手札」「臆測留言」工作表。</span>
+    <span>
+      <button id="tRefresh2" class="btn small">重新整理</button>
+      <button id="tLogout2" class="btn small">登出</button>
+    </span>
+  </div></footer>
+</section>
+
+<!-- ============ 老師：閱讀手札 ============ -->
+<section id="teacherNotesView" class="view" hidden>
+  <nav><div class="in gut">
+    <div class="who"><b>📖 閱讀手札</b><span id="trInfo" class="sync"></span></div>
+    <div class="acts"><button id="trRefresh" class="btn small">重新整理</button><button id="trBack" class="btn small">← 回後台</button></div>
+  </div></nav>
+  <main class="tmain gut" id="trBody"></main>
+  <footer class="endbar gut"><div class="in"><span class="muted">可以刪除不恰當的留言。標記請到「投影模式」。</span><button id="trBack2" class="btn small">← 回後台</button></div></footer>
+</section>
+
+<!-- ============ 老師：投影模式（臆測牆） ============ -->
+<section id="teacherWallView" class="view" hidden>
+  <nav><div class="in gut">
+    <div class="who"><b>🧱 臆測牆</b><span id="twInfo" class="sync"></span></div>
+    <div class="acts">
+      <button id="twBox" class="btn small primary">🧰 六連塊寶庫</button>
+      <button id="twRefresh" class="btn small">重新整理</button>
+      <button id="twBack" class="btn small">← 回後台</button>
+    </div>
+  </div></nav>
+  <main class="tmain gut proj">
+    <div class="tabs2" id="twFilter">
+      <button data-f="all" class="on">全部</button><button data-f="ok">✅ 被證實</button><button data-f="no">❌ 被推翻</button><button data-f="talk">💬 待討論</button><button data-f="none">未標記</button>
+    </div>
+    <div id="twGrid" class="wallgrid"></div>
+  </main>
+  <footer class="endbar gut"><div class="in"><span class="muted">點便利貼看完整內容；點便利貼上的形狀，可以打開 3D 組裝一起討論。</span><button id="twBack2" class="btn small">← 回後台</button></div></footer>
+</section>
+
+<style>
+.proj .wallgrid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+.proj .wcard{padding:16px 18px}
+.proj .wcard .wa{font-size:15px}
+.proj .wcard .wt{font-size:20px}
+.mk{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.mk button{flex:1;border:1px solid rgba(0,0,0,.15);background:rgba(255,255,255,.85);border-radius:10px;padding:6px 4px;font-size:14px;min-height:38px;cursor:pointer}
+.mk button.on{background:#2b2925;color:#fff;border-color:#2b2925;font-weight:700}
+.tgroup h3{font-size:17px;margin:4px 0 8px}
+.tnote{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px;background:#fff}
+.hxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;margin:6px 0 14px}
+.hx{border:1px solid var(--line);border-radius:12px;background:#fff;height:80px;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
+.hx em{position:absolute;left:5px;top:2px;font-size:11px;color:var(--muted);font-style:normal}
+</style>
+
+<script>
+/* ===== 教師程式 ===== */
+(function(){
+  var A=window.APP, $=A.$, esc=A.esc;
+  var pw='', data=null, openKey='', timer=null, busy=false;
+
+  $('#toTeacher').addEventListener('click',function(){
+    $('#tErr').hidden=true; $('#tPw').value=''; A.showView('teacherLoginView');
+    setTimeout(function(){ $('#tPw').focus(); },50);
+  });
+  $('#tBack').addEventListener('click',function(){ A.showView('loginView'); });
+  $('#tPw').addEventListener('keydown',function(e){ if(e.key==='Enter') doLogin(); });
+  $('#tLogin').addEventListener('click',doLogin);
+
+  function doLogin(){
+    var p=$('#tPw').value, b=$('#tLogin');
+    if(!p){ $('#tErr').textContent='請輸入密碼'; $('#tErr').hidden=false; return; }
+    b.disabled=true; b.textContent='登入中…';
+    A.callServer('teacherLogin',p).then(function(d){
+      b.disabled=false; b.textContent='登入';
+      pw=p; data=d; render();
+      A.showView('teacherView');
+      clearInterval(timer); timer=setInterval(function(){ refresh(true); },30000);
+    }).catch(function(e){
+      b.disabled=false; b.textContent='登入';
+      $('#tErr').textContent=A.errText(e); $('#tErr').hidden=false;
+    });
+  }
+  function logout(){ clearInterval(timer); pw=''; data=null; A.showView('loginView'); }
+  $('#tLogout').addEventListener('click',logout);
+  $('#tLogout2').addEventListener('click',logout);
+
+  function refresh(quiet){
+    if(!pw||busy) return;
+    busy=true;
+    if(!quiet) $('#tUpdated').textContent='更新中…';
+    A.callServer('teacherData',pw).then(function(d){ busy=false; data=d; render(); })
+      .catch(function(e){ busy=false; $('#tUpdated').textContent='⚠ 更新失敗：'+A.errText(e); });
+  }
+  $('#tRefresh').addEventListener('click',function(){ refresh(false); });
+  $('#tRefresh2').addEventListener('click',function(){ refresh(false); });
+
+  /* 開關：按鈕、伺服器函式、資料欄位、開／關後的訊息、開啟前要確認的話 */
+  function bindToggle(btn,fn,field,onMsg,offMsg,confirmOn){
+    $(btn).addEventListener('click',function(){
+      var b=$(btn), want=!data[field];
+      var go=function(){
+        b.disabled=true; b.textContent='切換中…';
+        A.callServer(fn,pw,want).then(function(d){
+          b.disabled=false; data=d; render(); A.toast(want?onMsg:offMsg);
+        }).catch(function(e){ b.disabled=false; render(); A.toast('切換失敗：'+A.errText(e)); });
+      };
+      if(want&&confirmOn) A.ask(confirmOn,'公開','取消').then(function(ok){ if(ok) go(); });
+      else go();
+    });
+  }
+  bindToggle('#tHintToggle','setHintsEnabled','hintsEnabled','已開放提示','已關閉提示');
+  bindToggle('#tTotalToggle','setShowTotal','showTotal','已公開總數','已隱藏總數','確定要公開總數嗎？所有學生的畫面都會顯示「一共 35 種」。');
+  bindToggle('#tAsmToggle','setAssembleEnabled','assembleEnabled','已開放組裝','已關閉組裝');
+  bindToggle('#tNoteToggle','setNotesEnabled','notesEnabled','已開放手札','已關閉手札');
+  bindToggle('#tWallToggle','setWallEnabled','wallEnabled','已開放臆測牆','已關閉臆測牆');
+  bindToggle('#tMineToggle','setMinesEnabled','minesEnabled','已開放踩地雷','已關閉踩地雷');
+  bindToggle('#tCubeToggle','setShowCubeTotal','showCubeTotal','已公開展開圖總數','已隱藏展開圖總數','確定要公開嗎？所有學生的畫面都會顯示「正方體展開圖一共 11 種」。');
+  function stateOf(st,btn,on,onText,offText,onBtn,offBtn){
+    $(st).className='state '+(on?'on':'off'); $(st).textContent=on?onText:offText;
+    $(btn).textContent=on?onBtn:offBtn; $(btn).className='btn '+(on?'':'primary');
+  }
+
+  $('#tTable').addEventListener('click',function(e){
+    var t=e.target;
+    var rk=t.getAttribute&&t.getAttribute('data-reset');
+    if(rk){
+      var parts=rk.split('|');
+      A.ask('確定要清除「'+parts[0]+' '+parts[1]+'」的所有紀錄嗎？（找到的形狀、提示、組裝紀錄都會刪除，無法復原）','清除','取消').then(function(ok){
+        if(!ok) return;
+        A.callServer('resetStudent',pw,parts[0],parts[1]).then(function(d){ data=d; render(); A.toast('已清除'); })
+          .catch(function(err){ A.toast('清除失敗：'+A.errText(err)); });
+      });
+      return;
+    }
+    var td=t.closest?t.closest('td.nm'):null;
+    if(td){ var k=td.getAttribute('data-k'); openKey=(openKey===k?'':k); render(); }
+  });
+
+  function miniGrid(found,cubes){
+    var html='';
+    for(var id=1;id<=A.TOTAL;id++){
+      var c=A.shapeCells(id), got=found.indexOf(id)>=0, cube=cubes.indexOf(id)>=0;
+      html+='<div class="m"><em>'+id+'</em>'+A.shapeSvg(c,A.fitUnit(c,40,32),cube?'blue':(got?'':'gray'))+'</div>';
+    }
+    return html;
+  }
+
+  function render(){
+    if(!data) return;
+    var d=data, now=d.serverNow, total=d.total;
+    $('#tUpdated').textContent='更新於 '+new Date().toLocaleTimeString();
+    /* 摘要 */
+    var n=d.students.length, done=0, sum=0, started=0, cubeSum=0, nets=(d.cubeNetIds||[]).length||11;
+    d.students.forEach(function(s){ sum+=s.found.length; cubeSum+=(s.cubes||[]).length; if(s.found.length>=total) done++; if(s.found.length) started++; });
+    $('#tSum').innerHTML=
+      '<div class="k"><b>'+n+'</b><span>學生人數</span></div>'+
+      '<div class="k"><b>'+started+'</b><span>已開始</span></div>'+
+      '<div class="k"><b>'+done+'</b><span>已找齊 35 種</span></div>'+
+      '<div class="k"><b>'+(n?(sum/n).toFixed(1):0)+'</b><span>平均找到幾種</span></div>'+
+      '<div class="k"><b>'+(n?(cubeSum/n).toFixed(1):0)+'</b><span>平均摺成正方體幾種</span></div>';
+    /* 提示開關 */
+    stateOf('#tHintState','#tHintToggle',d.hintsEnabled,'● 開放中','○ 已關閉','關閉提示','開放提示');
+    stateOf('#tTotalState','#tTotalToggle',d.showTotal,'● 已公開','○ 隱藏中（顯示 ?）','改回隱藏','公開總數');
+    stateOf('#tAsmState','#tAsmToggle',d.assembleEnabled,'● 開放中','○ 已關閉','關閉組裝','開放組裝');
+    stateOf('#tNoteState','#tNoteToggle',d.notesEnabled,'● 開放中','○ 已關閉','關閉手札','開放手札');
+    stateOf('#tWallState','#tWallToggle',d.wallEnabled,'● 開放中','○ 已關閉','關閉臆測牆','開放臆測牆');
+    stateOf('#tMineState','#tMineToggle',d.minesEnabled,'● 開放中','○ 已關閉','關閉踩地雷','開放踩地雷');
+    var noteTotal=0; d.students.forEach(function(s){ noteTotal+=(s.notes||0); });
+    $('#tNoteSum').textContent='全班一共 '+noteTotal+' 則臆測、'+(d.commentCount||0)+' 則留言';
+    stateOf('#tCubeState','#tCubeToggle',d.showCubeTotal,'● 已公開','○ 隱藏中（顯示 ?）','改回隱藏','公開總數');
+    /* 進度表 */
+    var html='<tr><th>姓名</th><th style="width:40%">進度</th><th>找到</th><th>正方體</th><th>手札</th><th title="每個人最好的一次">踩地雷</th><th title="第一層／第二層／第三層">提示 1／2／3 層</th><th>最後活動</th><th></th></tr>', lastCls='';
+    d.students.forEach(function(s){
+      if(s.cls!==lastCls){ lastCls=s.cls; html+='<tr class="cls"><td colspan="9">'+esc(s.cls)+' 班</td></tr>'; }
+      var k=s.cls+'|'+s.name, cnt=s.found.length, pct=Math.round(cnt/total*100), full=cnt>=total;
+      html+='<tr'+(openKey===k?' class="open"':'')+'><td class="nm" data-k="'+esc(k)+'">'+esc(s.name)+'</td>'+
+        '<td><div class="bar"><i class="'+(full?'full':'')+'" style="width:'+pct+'%"></i></div></td>'+
+        '<td>'+cnt+' / '+total+(full?'<span class="badge">完成</span>':'')+'</td>'+
+        '<td>'+(s.cubes||[]).length+' / '+nets+'</td>'+
+        '<td>'+(s.notes||0)+' 則</td>'+
+        '<td>'+(s.mine?s.mine.score+' 分<span class="muted" style="font-size:12px"> '+s.mine.time+'秒'+(s.mine.result==='full'?' 🏆':'')+'</span>':'<span class="muted">—</span>')+'</td>'+
+        '<td>'+(s.hints||[0,0,0]).join(' / ')+'</td>'+
+        '<td class="muted">'+A.ago(s.last,now)+'</td>'+
+        '<td><button class="btn small ghost" data-reset="'+esc(k)+'">清除</button></td></tr>';
+      if(openKey===k){
+        html+='<tr><td colspan="9"><div class="mini">'+miniGrid(s.found,s.cubes||[])+'</div></td></tr>';
+      }
+    });
+    $('#tTable').innerHTML=html;
+    /* 形狀統計 */
+    var counts=[], cubeCnt=[]; for(var i=0;i<=total;i++){ counts.push(0); cubeCnt.push(0); }
+    d.students.forEach(function(s){ s.found.forEach(function(id){ counts[id]++; }); (s.cubes||[]).forEach(function(id){ cubeCnt[id]++; }); });
+    var st='';
+    for(var id=1;id<=total;id++){
+      var c=A.shapeCells(id), r=n?counts[id]/n:0;
+      st+='<div class="m" style="background:rgba(239,125,34,'+(0.06+r*0.35).toFixed(2)+')"><em>'+id+'</em>'+
+        A.shapeSvg(c,A.fitUnit(c,48,36),'')+'<small>'+counts[id]+' 人'+
+        ((d.cubeNetIds||[]).indexOf(id)>=0?' · 🧊'+cubeCnt[id]:'')+'</small></div>';
+    }
+    $('#tStat').innerHTML=st;
+  }
+
+  /* ---------- 展開圖特徵手札：閱讀與投影 ---------- */
+  var tn={notes:[],comments:[]}, wallFilter='all', wallTimer=null;
+  function loadNotes(done){
+    A.callServer('teacherNotes',pw).then(function(r){
+      tn={notes:r.notes.filter(function(n){ return A.notes.hasAny(A.notes.fix(n.content)); }),comments:r.comments||[]};
+      tn.notes.sort(function(a,b){ return a.created-b.created; });
+      done();
+    }).catch(function(e){ A.toast('讀取手札失敗：'+A.errText(e)); });
+  }
+  function noteById(id){ for(var i=0;i<tn.notes.length;i++) if(tn.notes[i].id===id) return tn.notes[i]; return null; }
+  function openShape(id,back,label){
+    if(!A.openFold) return;
+    A.openFold({id:id,cells:A.SHOW[id-1],no:id,teacher:true,back:back,backLabel:label});
+  }
+  function shapeTarget(e,root){
+    var t=e.target; while(t&&t!==root&&!(t.getAttribute&&t.getAttribute('data-shape'))) t=t.parentNode;
+    return (t&&t!==root)?Number(t.getAttribute('data-shape')):0;
+  }
+
+  /* 閱讀手札：依名單順序，每位學生的每一則 */
+  function renderRead(){
+    var html='', total=0;
+    (data?data.students:[]).forEach(function(st){
+      var mine=tn.notes.filter(function(n){ return n.cls===st.cls&&n.name===st.name; });
+      if(!mine.length) return;
+      total+=mine.length;
+      html+='<div class="card tgroup"><h3>'+esc(st.cls)+' '+esc(st.name)+'（'+mine.length+' 則）</h3>'+
+        mine.map(function(n,i){ return '<div class="tnote"><div class="muted" style="font-size:13px">臆測 '+(i+1)+'・更新於 '+A.ago(n.updated)+'</div>'+
+          A.notes.noteFull(n,A.notes.commentsOf(tn.comments,n.id),{delComment:true,shapeClick:true})+'</div>'; }).join('')+'</div>';
+    });
+    $('#trBody').innerHTML=html||'<div class="card empty2">還沒有學生寫手札。</div>';
+    $('#trInfo').textContent='共 '+total+' 則';
+  }
+  $('#tOpenRead').addEventListener('click',function(){ A.showView('teacherNotesView'); $('#trBody').innerHTML='<div class="card empty2">載入中…</div>'; loadNotes(renderRead); });
+  $('#trRefresh').addEventListener('click',function(){ loadNotes(renderRead); });
+  function backToDash(){ clearInterval(wallTimer); A.showView('teacherView'); refresh(true); }
+  $('#trBack').addEventListener('click',backToDash);
+  $('#trBack2').addEventListener('click',backToDash);
+  $('#trBody').addEventListener('click',function(e){
+    var cid=e.target.getAttribute&&e.target.getAttribute('data-delc');
+    if(cid){
+      A.ask('確定要刪除這則留言嗎？','刪除','取消').then(function(ok){
+        if(!ok) return;
+        A.callServer('deleteComment',pw,cid).then(function(){
+          tn.comments=tn.comments.filter(function(c){ return c.id!==cid; }); renderRead(); A.toast('已刪除留言');
+        }).catch(function(err){ A.toast('刪除失敗：'+A.errText(err)); });
+      });
+      return;
+    }
+    var sid=shapeTarget(e,this); if(sid) openShape(sid,'teacherNotesView','閱讀手札');
+  });
+
+  /* 投影模式 */
+  function renderWall(){
+    var M=A.notes.MARKS;
+    var list=tn.notes.filter(function(n){
+      if(wallFilter==='all') return true;
+      if(wallFilter==='none') return !n.mark;
+      return n.mark===wallFilter;
+    });
+    $('#twGrid').innerHTML=list.map(function(n){
+      var mk='<div class="mk">'+['ok','no','talk'].map(function(m){
+        return '<button data-mark="'+m+'" data-id="'+esc(n.id)+'" class="'+(n.mark===m?'on':'')+'">'+M[m]+'</button>';
+      }).join('')+'</div>';
+      return A.notes.noteCard(n,{commentCount:A.notes.commentsOf(tn.comments,n.id).length,unit:12,shapeClick:true,extra:mk});
+    }).join('')||'<div class="empty2">這個分類還沒有臆測。</div>';
+    A.$$('#twFilter button').forEach(function(b){ b.className=(b.getAttribute('data-f')===wallFilter?'on':''); });
+    $('#twInfo').textContent='共 '+tn.notes.length+' 則，更新於 '+new Date().toLocaleTimeString();
+  }
+  $('#tOpenWall').addEventListener('click',function(){
+    A.showView('teacherWallView'); $('#twGrid').innerHTML='<div class="empty2">載入中…</div>';
+    loadNotes(renderWall);
+    clearInterval(wallTimer); wallTimer=setInterval(function(){ if(!$('#teacherWallView').hidden) loadNotes(renderWall); },30000);
+  });
+  $('#twRefresh').addEventListener('click',function(){ loadNotes(renderWall); });
+  $('#twBack').addEventListener('click',backToDash);
+  $('#twBack2').addEventListener('click',backToDash);
+  $('#twFilter').addEventListener('click',function(e){
+    var f=e.target.getAttribute&&e.target.getAttribute('data-f'); if(!f) return;
+    wallFilter=f; renderWall();
+  });
+  $('#twGrid').addEventListener('click',function(e){
+    var t=e.target, mk=t.getAttribute&&t.getAttribute('data-mark');
+    if(mk){
+      var id=t.getAttribute('data-id'), n=noteById(id), want=(n&&n.mark===mk)?'':mk;
+      A.callServer('setNoteMark',pw,id,want).then(function(){ if(n) n.mark=want; renderWall(); })
+        .catch(function(err){ A.toast('標記失敗：'+A.errText(err)); });
+      return;
+    }
+    var sid=shapeTarget(e,this); if(sid){ openShape(sid,'teacherWallView','臆測牆'); return; }
+    var c=t; while(c&&c!==this&&!(c.getAttribute&&c.getAttribute('data-note'))) c=c.parentNode;
+    if(!c||c===this) return;
+    var note=noteById(c.getAttribute('data-note')); if(!note) return;
+    A.modal('<div style="font-size:17px">'+A.notes.noteFull(note,A.notes.commentsOf(tn.comments,note.id),{shapeClick:true})+'</div>','關閉',null,'note');
+    var box=document.querySelectorAll('.modal'); box=box[box.length-1];
+    box.addEventListener('click',function(ev){
+      var sid2=shapeTarget(ev,box); if(!sid2) return;
+      box.parentNode.removeChild(box); openShape(sid2,'teacherWallView','臆測牆');
+    });
+  });
+  /* 六連塊寶庫：老師隨時打開任一個六連塊討論 */
+  $('#twBox').addEventListener('click',function(){
+    var nets=(data&&data.cubeNetIds)||[], html='';
+    for(var id=1;id<=A.TOTAL;id++){
+      var c=A.shapeCells(id);
+      html+='<div class="hx" data-shape="'+id+'"><em>#'+id+(nets.indexOf(id)>=0?' 🧊':'')+'</em>'+A.shapeSvg(c,A.fitUnit(c,64,56),'')+'</div>';
+    }
+    A.modal('<h2>🧰 六連塊寶庫</h2><p class="sub">點一個六連塊，就會打開 3D 組裝，可以和全班一起摺摺看。（🧊＝能摺成正方體，只有老師看得到）</p><div class="hxgrid">'+html+'</div>','關閉',null,'note');
+    var box=document.querySelectorAll('.modal'); box=box[box.length-1];
+    box.addEventListener('click',function(ev){
+      var sid=shapeTarget(ev,box); if(!sid) return;
+      box.parentNode.removeChild(box); openShape(sid,'teacherWallView','臆測牆');
+    });
+  });
+
+  window.APP_TEACHER_OK=true;
+  $('#tLogin').disabled=false; $('#tLogin').textContent='登入';
+  $('#toTeacher').disabled=false; $('#toTeacher').textContent='🔒 老師後台';
+})();
+</script>
+
+<style>
+.fold{display:grid;gap:14px 16px;max-width:1180px;margin:14px auto;
+  grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "side";align-items:start}
+.fside{grid-area:side;min-width:0}
+.fstage{grid-area:stage;padding:0;overflow:hidden;position:relative}
+.fcanvas{height:52vh;min-height:300px;touch-action:none;cursor:grab;background:#f3efe7}
+.fcanvas canvas{display:block}
+.fhint{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--muted);background:rgba(255,255,255,.85);padding:3px 10px;border-radius:999px;pointer-events:none}
+.fstage .btn.small{position:absolute;right:10px;bottom:8px}
+@media (min-width:860px){
+  .fold{grid-template-columns:350px minmax(0,1fr);grid-template-areas:"side stage"}
+  .fcanvas{height:calc(100vh - 110px - var(--embed-top));min-height:360px}
+  .fside{max-height:calc(100vh - 110px - var(--embed-top));overflow-y:auto;-webkit-overflow-scrolling:touch}
+}
+.fside .msg{margin-bottom:12px}
+.fnet{display:flex;justify-content:center;margin:4px 0 12px}
+.fnet text{font:bold 14px sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central}
+.fbtns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.fbtns .btn{flex:1}
+.fside h3{font-size:15px;margin:0 0 8px}
+.hg{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px;background:#fff}
+.hg.warn{border-color:var(--bad);background:#fdecea}
+.hgtop{display:flex;align-items:center;gap:6px}
+.hgtop .sp{flex:1}
+.hgtop .val{font:13px monospace;color:var(--muted);width:3.2em;text-align:right}
+.hgtop .btn{min-height:32px;padding:3px 10px;font-size:13px}
+.chip{display:inline-flex;width:26px;height:26px;border-radius:6px;color:#fff;font-weight:700;font-size:14px;align-items:center;justify-content:center}
+.chip.bad{box-shadow:0 0 0 3px var(--bad)}
+.hg input[type=range]{width:100%;margin:8px 0 2px;height:28px}
+.ovl{margin:6px 0 0;padding-left:0;list-style:none}
+.ovl li{margin:4px 0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+</style>
+
+<!-- ============ 組裝工作台 ============ -->
+<section id="foldView" class="view" hidden>
+  <nav><div class="in gut">
+    <div class="who"><b>📦 組裝工作台</b><span id="fdTitle" class="sync"></span></div>
+    <div class="acts"><button id="fdBack" class="btn small">← 回到收藏</button></div>
+  </div></nav>
+  <main class="fold gut">
+    <div class="fside card">
+      <div id="fdMsg" class="msg info"></div>
+      <div id="fdNet" class="fnet"></div>
+      <div class="fbtns">
+        <button id="fdAll90" class="btn primary">全部向內摺 90°</button>
+        <button id="fdAll0" class="btn">全部攤平</button>
+      </div>
+      <h3>一條一條摺（每一條邊一個滑桿）</h3>
+      <div id="fdHinges"></div>
+    </div>
+    <div class="fstage card">
+      <div id="fdCanvas" class="fcanvas"></div>
+      <div class="fhint">用手指拖曳可以轉動</div>
+      <button id="fdView" class="btn small">重設視角</button>
+    </div>
+  </main>
+  <footer class="endbar gut"><div class="in">
+    <span class="muted">每一面都有編號。疊在一起的面會閃紅色。</span>
+    <button id="fdBack2" class="btn small">← 回到收藏</button>
+  </div></footer>
+</section>
+
+<script>
+/* ===== 組裝工作台（3D 摺疊＋疊合偵測） ===== */
+(function(){
+  var A=window.APP, $=A.$, esc=A.esc;
+  var COLORS=['#ef4444','#3b82f6','#10b981','#f59e0b','#8b5cf6','#ec4899'];
+  /* 正角度＝向鏡頭這一側（向內）摺 */
+  var DIRS={
+    RIGHT:{px:0.5,py:0,axis:'y',mult:-1},
+    LEFT:{px:-0.5,py:0,axis:'y',mult:1},
+    DOWN:{px:0,py:-0.5,axis:'x',mult:-1},
+    UP:{px:0,py:0.5,axis:'x',mult:1}
+  };
+  var VIEW_X=0.45, VIEW_Y=-0.45;
+  var renderer=null, scene=null, camera=null, root=null, tree=null;
+  var faces=[], hinges=[], cur=null, raf=0, tween=null;
+  var lastKey='', solvedReported=false, overlapSet={}, drag=null, ok3d=true;
+
+  function faceColor(no){ return COLORS[(no-1)%COLORS.length]; }
+
+  /* ---------- 2D 小展開圖 ---------- */
+  function renderNet(){
+    var u=30, w=0, h=0, out='';
+    faces.forEach(function(f){ if(f.x+1>w) w=f.x+1; if(f.y+1>h) h=f.y+1; });
+    faces.forEach(function(f){
+      var bad=overlapSet[f.no];
+      out+='<rect x="'+(f.x*u+1)+'" y="'+(f.y*u+1)+'" width="'+(u-2)+'" height="'+(u-2)+'" rx="5" fill="'+f.color+'"'+
+        (bad?' stroke="#d64541" stroke-width="3"':'')+'></rect>'+
+        '<text x="'+(f.x*u+u/2)+'" y="'+(f.y*u+u/2)+'">'+f.no+'</text>';
+    });
+    $('#fdNet').innerHTML='<svg width="'+(w*u)+'" height="'+(h*u)+'" viewBox="0 0 '+(w*u)+' '+(h*u)+'">'+out+'</svg>';
+  }
+  function chip(no){
+    return '<span class="chip'+(overlapSet[no]?' bad':'')+'" style="background:'+faceColor(no)+'">'+no+'</span>';
+  }
+  function renderHinges(){
+    $('#fdHinges').innerHTML=hinges.map(function(h,i){
+      var warn=overlapSet[h.parent]||overlapSet[h.child];
+      return '<div class="hg'+(warn?' warn':'')+'" data-i="'+i+'"><div class="hgtop">'+chip(h.parent)+'<span class="muted">和</span>'+chip(h.child)+
+        '<span class="muted" style="font-size:13px">之間的邊</span><span class="sp"></span>'+
+        '<button class="btn" data-set="90">90°</button><button class="btn" data-set="0">0°</button>'+
+        '<span class="val">'+Math.round(h.angle)+'°</span></div>'+
+        '<input type="range" min="-180" max="180" step="1" value="'+Math.round(h.angle)+'"></div>';
+    }).join('');
+  }
+
+  /* ---------- 3D 場景 ---------- */
+  function numTexture(color,no){
+    var cv=document.createElement('canvas'); cv.width=256; cv.height=256;
+    var g=cv.getContext('2d');
+    g.fillStyle=color; g.fillRect(0,0,256,256);
+    g.strokeStyle='rgba(255,255,255,.85)'; g.lineWidth=10; g.strokeRect(5,5,246,246);
+    g.fillStyle='#fff'; g.font='bold 150px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+    g.shadowColor='rgba(0,0,0,.45)'; g.shadowBlur=8; g.shadowOffsetY=3;
+    g.fillText(String(no),128,138);
+    return new THREE.CanvasTexture(cv);
+  }
+  function makeFace(f){
+    var tex=numTexture(f.color,f.no);
+    var side=new THREE.MeshLambertMaterial({color:f.color});
+    var front=new THREE.MeshLambertMaterial({map:tex});
+    var back=new THREE.MeshLambertMaterial({map:tex});
+    var mesh=new THREE.Mesh(new THREE.BoxGeometry(0.96,0.96,0.04),[side,side,side,side,front,back]);
+    f.mesh=mesh; f.mats=[side,front,back];
+    var g=new THREE.Group(); g.add(mesh);
+    return g;
+  }
+  function buildNode(no,kids){
+    var f=faces[no-1], g=makeFace(f);
+    (kids[no]||[]).forEach(function(h){
+      var d=DIRS[h.dir], hg=new THREE.Group(), cg=buildNode(h.child,kids);
+      hg.position.set(d.px,d.py,0); cg.position.set(d.px,d.py,0);
+      hg.add(cg); g.add(hg); h.obj=hg; h.d=d;
+    });
+    return g;
+  }
+  function disposeTree(obj){
+    obj.traverse(function(o){
+      if(o.geometry) o.geometry.dispose();
+      if(o.material){ (o.material.length?o.material:[o.material]).forEach(function(m){ if(m.map) m.map.dispose(); m.dispose(); }); }
+    });
+  }
+  function ensureRenderer(){
+    if(renderer) return true;
+    try{
+      renderer=new THREE.WebGLRenderer({antialias:true});
+      renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+      $('#fdCanvas').appendChild(renderer.domElement);
+      scene=new THREE.Scene();
+      scene.background=new THREE.Color('#f3efe7');
+      camera=new THREE.PerspectiveCamera(45,1,0.1,100);
+      camera.position.set(0,0,6.5);
+      scene.add(new THREE.AmbientLight(0xffffff,0.75));
+      var dl=new THREE.DirectionalLight(0xffffff,0.45); dl.position.set(2,3,5); scene.add(dl);
+      return true;
+    }catch(e){
+      renderer=null;
+      return false;
+    }
+  }
+  function resize(){
+    if(!renderer) return;
+    var el=$('#fdCanvas'), w=el.clientWidth, h=el.clientHeight;
+    if(!w||!h) return;
+    renderer.setSize(w,h);
+    camera.aspect=w/h; camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize',function(){ if(!$('#foldView').hidden) resize(); });
+
+  function setAngle(i,v){
+    var h=hinges[i];
+    h.angle=v;
+    h.obj.rotation[h.d.axis]=(v*Math.PI/180)*h.d.mult;
+    var box=$('#fdHinges').children[i];
+    if(box){
+      box.querySelector('.val').textContent=Math.round(v)+'°';
+      var r=box.querySelector('input'); if(Number(r.value)!==Math.round(v)) r.value=Math.round(v);
+    }
+  }
+
+  /* ---------- 疊合與成功判斷 ---------- */
+  function analyze(){
+    root.updateMatrixWorld(true);
+    var inv=new THREE.Matrix4().copy(root.matrixWorld).invert();
+    faces.forEach(function(f){
+      var m=new THREE.Matrix4().multiplyMatrices(inv,f.mesh.matrixWorld);
+      f.c=new THREE.Vector3().setFromMatrixPosition(m);
+      f.n=new THREE.Vector3(0,0,1).transformDirection(m);
+    });
+    /* 讓目前的形狀保持在畫面中央（轉動時以形狀中心為軸） */
+    var ctr=new THREE.Vector3();
+    faces.forEach(function(f){ ctr.add(f.c); }); ctr.multiplyScalar(1/faces.length);
+    if(ctr.length()>0.001){ tree.position.sub(ctr); faces.forEach(function(f){ f.c.sub(ctr); }); }
+    var pairs=[], i, j;
+    for(i=0;i<faces.length;i++) for(j=i+1;j<faces.length;j++){
+      if(faces[i].c.distanceTo(faces[j].c)<0.15&&Math.abs(faces[i].n.dot(faces[j].n))>0.97) pairs.push([faces[i].no,faces[j].no]);
+    }
+    var solved=false;
+    if(!pairs.length){
+      var mean=new THREE.Vector3();
+      faces.forEach(function(f){ mean.add(f.c); }); mean.multiplyScalar(1/faces.length);
+      solved=faces.every(function(f){
+        var d=f.c.clone().sub(mean), len=d.length();
+        return len>0.45&&len<0.55&&Math.abs(f.n.dot(d.multiplyScalar(1/len)))>0.996;
+      });
+    }
+    return {pairs:pairs,solved:solved};
+  }
+  function afterChange(){
+    var r=analyze();
+    var key=JSON.stringify(r.pairs)+(r.solved?'S':'')+(allFlat()?'F':'');
+    if(key===lastKey) return;
+    lastKey=key;
+    overlapSet={};
+    r.pairs.forEach(function(p){ overlapSet[p[0]]=1; overlapSet[p[1]]=1; });
+    renderNet();
+    hinges.forEach(function(h,i){
+      var box=$('#fdHinges').children[i]; if(!box) return;
+      box.className='hg'+((overlapSet[h.parent]||overlapSet[h.child])?' warn':'');
+      var cs=box.querySelectorAll('.chip');
+      cs[0].className='chip'+(overlapSet[h.parent]?' bad':'');
+      cs[1].className='chip'+(overlapSet[h.child]?' bad':'');
+    });
+    var m=$('#fdMsg');
+    if(r.pairs.length){
+      m.className='msg dup';
+      m.innerHTML='<b class="t">⚠ 疊合了！</b> 有 '+r.pairs.length+' 組面疊在一起（畫面上閃紅色）：'+
+        '<ul class="ovl">'+r.pairs.map(function(p){ return '<li>'+chip(p[0])+'第 '+p[0]+' 面　和　'+chip(p[1])+'第 '+p[1]+' 面</li>'; }).join('')+'</ul>'+
+        '<small>疊在一起，就會有別的地方空出一個洞。這樣摺不出正方體，想想看為什麼？</small>';
+    }else if(r.solved){
+      m.className='msg ok';
+      var res=(solvedReported||cur.teacher)?null:(A.onCubeSolved?A.onCubeSolved(cur.id):null);
+      if(res) solvedReported=res;
+      res=solvedReported||{};
+      m.innerHTML='<b class="t">🎉 成功摺成正方體了！</b> 6 個面剛好圍成一個正方體，沒有疊在一起。<br>'+
+        (cur.teacher?'':res.isNew?'這是你成功摺出的第 <b>'+res.count+'</b> 種正方體展開圖'+(res.showCubeTotal?'（一共 11 種）。':'。正方體展開圖一共有幾種呢？'):'這個形狀你之前已經成功摺過了。')+
+        '<br><small>用手指轉一轉，看看每一面都在哪裡。</small>';
+    }else if(allFlat()){
+      m.className='msg info';
+      m.innerHTML=(cur.teacher?'六連塊 <b>#'+cur.id+'</b>。':'這是你收藏的<b>第 '+cur.no+' 號</b>。')+'拖動下面的滑桿，把每一條邊摺起來，看看能不能摺成一個正方體！'+
+        (cur.already?'<br><small>（這個形狀你已經成功摺成正方體過了）</small>':'');
+    }else{
+      m.className='msg info';
+      m.innerHTML='繼續摺摺看：6 個面能不能剛好圍成一個正方體，而且沒有疊在一起？';
+    }
+  }
+  function allFlat(){ return hinges.every(function(h){ return Math.round(h.angle)===0; }); }
+
+  /* ---------- 動畫迴圈 ---------- */
+  function loop(now){
+    raf=requestAnimationFrame(loop);
+    if(tween){
+      var p=Math.min(1,(now-tween.t0)/tween.dur), e=p<0.5?2*p*p:1-Math.pow(-2*p+2,2)/2;
+      hinges.forEach(function(h,i){ setAngle(i,tween.from[i]+(tween.to[i]-tween.from[i])*e); });
+      if(p>=1) tween=null;
+      afterChange();
+    }
+    var k=0.25+0.25*Math.sin(now/140);
+    faces.forEach(function(f){
+      var on=overlapSet[f.no];
+      f.mats.forEach(function(mt){ mt.emissive.setRGB(on?k+0.15:0,0,0); });
+    });
+    renderer.render(scene,camera);
+  }
+  function animateTo(v){
+    tween={from:hinges.map(function(h){ return h.angle; }),to:hinges.map(function(){ return v; }),t0:performance.now(),dur:800};
+  }
+
+  /* ---------- 開啟與關閉 ---------- */
+  function open(rec){
+    if(!window.THREE){
+      A.modal('<p>3D 元件還沒載入完成，請過幾秒再試一次。<br><small class="muted">如果一直出現這個訊息，可能是網路擋住了 3D 元件，請告訴老師。</small></p>','知道了');
+      return;
+    }
+    if(!ensureRenderer()){
+      A.modal('<p>這台裝置沒辦法顯示 3D 畫面（WebGL 無法啟動），請告訴老師。</p>','知道了');
+      return;
+    }
+    cur=rec; tween=null; lastKey=''; solvedReported=false; overlapSet={};
+    /* 依「由上到下、由左到右」編號 1～6 */
+    var cells=A.norm(A.parse(rec.cells));
+    faces=cells.map(function(c,i){ return {no:i+1,x:c[0],y:c[1],color:faceColor(i+1)}; });
+    var at={}; faces.forEach(function(f){ at[f.x+','+f.y]=f; });
+    function nb(f){
+      var out=[];
+      [[1,0,'RIGHT'],[-1,0,'LEFT'],[0,1,'DOWN'],[0,-1,'UP']].forEach(function(d){
+        var g=at[(f.x+d[0])+','+(f.y+d[1])]; if(g) out.push({f:g,dir:d[2]});
+      });
+      return out;
+    }
+    /* 固定不動的那一面：鄰居最多的那一面 */
+    var base=faces[0];
+    faces.forEach(function(f){ if(nb(f).length>nb(base).length) base=f; });
+    hinges=[]; var kids={}, seen={}, q=[base]; seen[base.no]=1;
+    while(q.length){
+      var f=q.shift();
+      nb(f).forEach(function(n){
+        if(seen[n.f.no]) return;
+        seen[n.f.no]=1; q.push(n.f);
+        var h={parent:f.no,child:n.f.no,dir:n.dir,angle:0};
+        hinges.push(h);
+        (kids[f.no]=kids[f.no]||[]).push(h);
+      });
+    }
+    hinges.sort(function(a,b){ return a.parent-b.parent||a.child-b.child; });
+    if(root){ scene.remove(root); disposeTree(root); }
+    root=new THREE.Group();
+    tree=buildNode(base.no,kids);
+    root.add(tree);
+    root.rotation.set(VIEW_X,VIEW_Y,0);
+    scene.add(root);
+    $('#fdTitle').textContent=rec.teacher?'六連塊 #'+rec.id:'收藏第 '+rec.no+' 號';
+    $('#fdBack').textContent=$('#fdBack2').textContent='← 回到'+(rec.backLabel||'收藏');
+    A.showView('foldView');
+    renderNet(); renderHinges();
+    resize();
+    afterChange();
+    cancelAnimationFrame(raf); raf=requestAnimationFrame(loop);
+  }
+  function close(){
+    cancelAnimationFrame(raf); raf=0; tween=null;
+    var back=(cur&&cur.back)||'appView';
+    A.showView(back);
+    if(back==='appView'&&A.onFoldClosed) A.onFoldClosed();
+    if(cur&&cur.onClose) cur.onClose();
+  }
+  $('#fdBack').addEventListener('click',close);
+  $('#fdBack2').addEventListener('click',close);
+  $('#fdAll90').addEventListener('click',function(){ animateTo(90); });
+  $('#fdAll0').addEventListener('click',function(){ animateTo(0); });
+  $('#fdView').addEventListener('click',function(){ if(root) root.rotation.set(VIEW_X,VIEW_Y,0); });
+
+  $('#fdHinges').addEventListener('input',function(e){
+    var box=e.target.closest?e.target.closest('.hg'):null; if(!box) return;
+    tween=null; setAngle(Number(box.getAttribute('data-i')),Number(e.target.value)); afterChange();
+  });
+  $('#fdHinges').addEventListener('click',function(e){
+    var v=e.target.getAttribute&&e.target.getAttribute('data-set'); if(v===null||v===undefined) return;
+    var box=e.target.closest('.hg'), i=Number(box.getAttribute('data-i'));
+    var to=hinges.map(function(h){ return h.angle; }); to[i]=Number(v);
+    tween={from:hinges.map(function(h){ return h.angle; }),to:to,t0:performance.now(),dur:500};
+  });
+
+  /* 拖曳轉動視角 */
+  var cv=$('#fdCanvas');
+  function dStart(x,y){ drag={x:x,y:y}; }
+  function dMove(x,y){
+    if(!drag||!root) return;
+    root.rotation.y+=(x-drag.x)*0.01; root.rotation.x+=(y-drag.y)*0.01;
+    drag.x=x; drag.y=y;
+  }
+  function dEnd(){ drag=null; }
+  if(window.PointerEvent){
+    cv.addEventListener('pointerdown',function(e){ dStart(e.clientX,e.clientY); if(cv.setPointerCapture) cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+    cv.addEventListener('pointermove',function(e){ dMove(e.clientX,e.clientY); });
+    cv.addEventListener('pointerup',dEnd); cv.addEventListener('pointercancel',dEnd);
+  }else{
+    cv.addEventListener('touchstart',function(e){ dStart(e.touches[0].clientX,e.touches[0].clientY); e.preventDefault(); },{passive:false});
+    cv.addEventListener('touchmove',function(e){ dMove(e.touches[0].clientX,e.touches[0].clientY); e.preventDefault(); },{passive:false});
+    cv.addEventListener('touchend',dEnd);
+    cv.addEventListener('mousedown',function(e){ dStart(e.clientX,e.clientY); });
+    window.addEventListener('mousemove',function(e){ dMove(e.clientX,e.clientY); });
+    window.addEventListener('mouseup',dEnd);
+  }
+
+  /* 除錯用：每一面目前的中心與法向量 */
+  A.foldDebug=function(){
+    if(!root) return null;
+    analyze();
+    return {hinges:hinges.map(function(h){ return h.parent+'-'+h.child+' '+h.dir+' '+Math.round(h.angle); }),
+      faces:faces.map(function(f){ return f.no+': c('+f.c.x.toFixed(2)+','+f.c.y.toFixed(2)+','+f.c.z.toFixed(2)+') n('+f.n.x.toFixed(2)+','+f.n.y.toFixed(2)+','+f.n.z.toFixed(2)+')'; })};
+  };
+  A.openFold=open;
+  window.APP_FOLD_OK=true;
+})();
+</script>
+
+<style>
+.nbmain{max-width:1180px;margin:14px auto}
+.nbbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.nblist{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 300px}
+.nbchip{border:1px solid var(--line);background:#fff;border-radius:12px;padding:6px 12px;font-size:15px;display:inline-flex;gap:6px;align-items:center;min-height:42px;cursor:pointer}
+.nbchip.on{border-color:var(--blue);box-shadow:0 0 0 3px rgba(47,111,222,.25);font-weight:700}
+.dots{display:inline-flex;gap:3px}
+.dots i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ddd5c6}
+.dots i.d{background:var(--ok)}
+.nbtabs .btn.on{background:var(--blue);border-color:#2457b6;color:#fff;font-weight:700}
+.steps{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media (min-width:860px){ .steps{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} }
+.step{border-radius:16px;padding:14px;border:2px dashed rgba(0,0,0,.14);box-shadow:0 3px 0 rgba(0,0,0,.05)}
+.step.done{border-style:solid;border-color:var(--ok)}
+.step .sh{display:flex;align-items:center;gap:8px;font-weight:700;font-size:19px;color:#2a4f9c}
+.step .num{width:28px;height:28px;border-radius:50%;background:#2f6fde;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:15px;flex:none}
+.step .ok{margin-left:auto;font-style:normal;font-size:14px;color:var(--muted);font-weight:400}
+.step.done .ok{color:var(--ok);font-weight:700}
+.step .lead{font-size:13px;color:#5b564c;margin:8px 0 2px}
+.step .q{font-size:15px;line-height:1.55;margin:0 0 8px}
+.step textarea{width:100%;min-height:70px;border:1px solid rgba(0,0,0,.15);border-radius:10px;padding:8px 10px;font:inherit;font-size:16px;line-height:1.5;background:rgba(255,255,255,.8);resize:vertical;box-sizing:border-box}
+.step label{display:block;font-size:14px;font-weight:700;margin:8px 0 4px}
+.pred{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0;font-size:15px;font-weight:700}
+.pred button{border:1px solid rgba(0,0,0,.18);background:#fff;border-radius:10px;padding:6px 14px;font-size:15px;min-height:38px}
+.pred button.on{background:var(--blue);border-color:#2457b6;color:#fff}
+.ev{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.evs{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:10px;padding:5px 8px;font-size:12px;color:#555}
+.evs.tap{cursor:pointer}
+.evs .rm{border:0;background:none;color:var(--bad);font-size:18px;line-height:1;padding:0 2px;cursor:pointer}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px}
+.chk input{width:20px;height:20px}
+.nbhead{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.nbhead b{font-size:18px}
+.nbhead .sp{flex:1}
+.markb{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.markb.ok{background:#e6f5ec;color:#1f6e40}
+.markb.no{background:#fdecea;color:#8b2a22}
+.markb.talk{background:#eef3fd;color:#244a8f}
+.cmts{margin-top:14px}
+.cmts h3{font-size:16px;margin:0 0 6px}
+.cmt{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:15px;line-height:1.5;display:flex;gap:8px;align-items:flex-start}
+.cmt .who2{font-weight:700;white-space:nowrap}
+.cmt .tx{flex:1}
+.cmt small{color:var(--muted);white-space:nowrap}
+.cmtin{display:flex;gap:8px;margin-top:8px}
+.cmtin input{flex:1;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;min-width:0}
+.empty2{text-align:center;color:var(--muted);padding:30px 10px;line-height:1.7}
+.wallgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;align-items:start}
+.wcard{background:#fde3b8;border-radius:14px;padding:12px 14px;box-shadow:0 4px 0 rgba(0,0,0,.08);cursor:pointer;transform:rotate(-.6deg)}
+.wcard:nth-child(2n){transform:rotate(.6deg);background:#fbf3c4}
+.wcard:nth-child(3n){background:#d6f0e3;transform:rotate(-.3deg)}
+.wcard:nth-child(5n){background:#dbe7f8}
+.wcard .wa{font-size:13px;color:#4d4a44;display:flex;justify-content:space-between;gap:6px;align-items:center}
+.wcard .wt{font-size:16px;line-height:1.55;margin:8px 0}
+.wcard .ws{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.wcard .wf{font-size:12px;color:#5b564c;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.modal .box.note{max-width:680px;max-height:88vh;overflow-y:auto;text-align:left}
+.full .fs{border-radius:12px;padding:10px 12px;margin:8px 0}
+.full .fs h4{margin:0 0 4px;font-size:15px;color:#2a4f9c}
+.full .fs p{margin:4px 0;line-height:1.6;font-size:15px}
+.full .fs .none{color:var(--muted)}
+.full .fa{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.slot.sel{border:3px solid var(--blue);background:#f5f8ff}
+.exhead{background:#fff6d8;border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:6px}
+</style>
+
+<!-- ============ 展開圖特徵手札（學生） ============ -->
+<section id="notesView" class="view" hidden>
+  <nav><div class="in gut">
+    <div class="who"><b>📒 展開圖特徵手札</b><span id="nbSync" class="sync"></span></div>
+    <div class="acts nbtabs">
+      <button id="nbTabMine" class="btn small on">我的臆測</button>
+      <button id="nbTabWall" class="btn small" hidden>🧱 臆測牆</button>
+      <button id="nbBack" class="btn small">← 回到工廠</button>
+    </div>
+  </div></nav>
+  <main class="nbmain gut">
+    <div id="nbMine">
+      <div class="nbbar">
+        <div id="nbList" class="nblist"></div>
+        <button id="nbNew" class="btn primary">＋ 新的臆測</button>
+        <button id="nbExample" class="btn">👀 看範例</button>
+      </div>
+      <div id="nbEditor"></div>
+    </div>
+    <div id="nbWall" hidden>
+      <div class="nbbar">
+        <span class="muted" style="flex:1">全班的臆測都在這裡。點一張便利貼，可以看完整的四個步驟，也可以留言提問。</span>
+        <button id="nbWallRefresh" class="btn small">重新整理</button>
+      </div>
+      <div id="nbWallGrid" class="wallgrid"></div>
+    </div>
+  </main>
+  <footer class="endbar gut"><div class="in">
+    <span class="muted">寫的內容會自動存檔。</span>
+    <button id="nbBack2" class="btn small">← 回到工廠</button>
+  </div></footer>
+</section>
+
+<script>
+/* ===== 展開圖特徵手札：共用的畫法（學生與老師都用） ===== */
+(function(){
+  var A=window.APP, esc=A.esc;
+  var STEPS=[
+    {k:'s1',n:1,title:'觀察特例',lead:'我發現……',q:'你剛剛提出的連塊圖，哪些家族可以組成展開圖？哪些不行？',bg:'#fbf3c4'},
+    {k:'s2',n:2,title:'提出臆測',lead:'我猜想……因為……',q:'請仔細觀察，提出至少一個條件，並推論這個條件下的六連塊是否可以組成展開圖？',bg:'#fde3b8'},
+    {k:'s3',n:3,title:'尋找反例',lead:'有沒有不符合的例子？',q:'尋找符合同樣條件，結果卻不同的例子，放在這一格。',bg:'#d6f0e3'},
+    {k:'s4',n:4,title:'說明理由',lead:'整理證據，說明想法。',q:'說明造成結果不同的可能原因。',bg:'#dbe7f8'}
+  ];
+  var MARKS={ok:'✅ 被證實',no:'❌ 被推翻',talk:'💬 待討論'};
+  function blank(){ return {s1:{text:'',shapes:[]},s2:{cond:'',pred:'',reason:'',shapes:[]},s3:{text:'',shapes:[],none:false},s4:{text:''}}; }
+  function fix(c){
+    var b=blank(); c=c||{};
+    ['s1','s2','s3','s4'].forEach(function(k){
+      var src=c[k]||{};
+      Object.keys(b[k]).forEach(function(f){ if(src[f]!==undefined) b[k][f]=src[f]; });
+      if(b[k].shapes) b[k].shapes=(b[k].shapes||[]).map(Number).filter(function(x){ return x>=1&&x<=35; });
+    });
+    return b;
+  }
+  function trim(v){ return String(v||'').replace(/^\s+|\s+$/g,''); }
+  function done(c,k){
+    if(k==='s1') return !!trim(c.s1.text);
+    if(k==='s2') return !!(trim(c.s2.cond)&&c.s2.pred&&trim(c.s2.reason));
+    if(k==='s3') return !!(c.s3.none||(c.s3.shapes.length&&trim(c.s3.text)));
+    return !!trim(c.s4.text);
+  }
+  function hasAny(c){
+    return !!(trim(c.s1.text)||trim(c.s2.cond)||trim(c.s2.reason)||trim(c.s3.text)||trim(c.s4.text)||c.s1.shapes.length||c.s2.shapes.length||c.s3.shapes.length);
+  }
+  function dots(c){
+    return '<span class="dots">'+STEPS.map(function(s){ return '<i class="'+(done(c,s.k)?'d':'')+'"></i>'; }).join('')+'</span>';
+  }
+  function markBadge(m){ return MARKS[m]?'<span class="markb '+m+'">'+MARKS[m]+'</span>':''; }
+  function para(t){ return esc(t).replace(/\n/g,'<br>'); }
+  function predText(p){ return p==='can'?'可以':(p==='cannot'?'不可以':'……'); }
+  function conj(c){
+    if(trim(c.s2.cond)) return '我猜想，如果'+esc(c.s2.cond)+'，那麼它<b>'+predText(c.s2.pred)+'</b>摺成正方體。';
+    if(trim(c.s1.text)) return '我發現……'+para(c.s1.text);
+    return '<span class="muted">（還在寫）</span>';
+  }
+  /* 形狀小圖；clickable 時帶 data-shape 讓外層處理點擊 */
+  function shapeChip(id,unit,label,clickable){
+    var c=A.shapeCells(id);
+    return '<span class="evs'+(clickable?' tap':'')+'"'+(clickable?' data-shape="'+id+'"':'')+'>'+A.shapeSvg(c,unit||9,'')+(label?'<span>'+label+'</span>':'')+'</span>';
+  }
+  /* 牆上的便利貼（精簡版） */
+  function noteCard(n,opt){
+    opt=opt||{}; var c=fix(n.content);
+    var shapes=(c.s2.shapes.length?c.s2.shapes:c.s1.shapes).slice(0,4);
+    return '<div class="wcard" data-note="'+esc(n.id)+'">'+
+      '<div class="wa"><span>'+esc(n.cls)+' '+esc(n.name)+'</span>'+markBadge(n.mark)+'</div>'+
+      '<div class="wt">'+conj(c)+'</div>'+
+      (shapes.length?'<div class="ws">'+shapes.map(function(id){ return shapeChip(id,opt.unit||9,'',opt.shapeClick); }).join('')+'</div>':'')+
+      '<div class="wf">'+dots(c)+'<span>💬 '+(opt.commentCount||0)+'</span></div>'+
+      (opt.extra||'')+'</div>';
+  }
+  /* 完整的四個步驟（唯讀） */
+  function noteFull(n,comments,opt){
+    opt=opt||{}; var c=fix(n.content);
+    function shapes(list){ return list.length?'<div class="ev">'+list.map(function(id){ return shapeChip(id,10,'',opt.shapeClick); }).join('')+'</div>':''; }
+    var html='<div class="full"><div class="fa"><b>'+esc(n.cls)+' '+esc(n.name)+'</b>'+markBadge(n.mark)+'</div>';
+    html+='<div class="fs" style="background:'+STEPS[0].bg+'"><h4>① 觀察特例</h4><p>'+(trim(c.s1.text)?'我發現……'+para(c.s1.text):'<span class="none">（還沒寫）</span>')+'</p>'+shapes(c.s1.shapes)+'</div>';
+    html+='<div class="fs" style="background:'+STEPS[1].bg+'"><h4>② 提出臆測</h4><p>'+(trim(c.s2.cond)?'我猜想，如果'+para(c.s2.cond)+'，那麼它<b>'+predText(c.s2.pred)+'</b>摺成正方體。':'<span class="none">（還沒寫）</span>')+'</p>'+
+      (trim(c.s2.reason)?'<p>因為……'+para(c.s2.reason)+'</p>':'')+shapes(c.s2.shapes)+'</div>';
+    html+='<div class="fs" style="background:'+STEPS[2].bg+'"><h4>③ 尋找反例</h4>'+
+      (c.s3.none?'<p>目前找不到反例。</p>':'')+shapes(c.s3.shapes)+(trim(c.s3.text)?'<p>'+para(c.s3.text)+'</p>':'')+
+      (!c.s3.none&&!c.s3.shapes.length&&!trim(c.s3.text)?'<p class="none">（還沒寫）</p>':'')+'</div>';
+    html+='<div class="fs" style="background:'+STEPS[3].bg+'"><h4>④ 說明理由</h4><p>'+(trim(c.s4.text)?'因為……'+para(c.s4.text):'<span class="none">（還沒寫）</span>')+'</p></div>';
+    html+='</div>';
+    if(comments){
+      html+='<div class="cmts"><h3>💬 留言（'+comments.length+'）</h3>'+(comments.length?'':'<div class="muted" style="font-size:14px">還沒有人留言。</div>')+
+        comments.map(function(m){
+          return '<div class="cmt"><span class="who2">'+esc(m.cls)+' '+esc(m.name)+'</span><span class="tx">'+para(m.text)+'</span><small>'+A.ago(m.t)+'</small>'+
+            (opt.delComment?'<button class="btn small ghost" data-delc="'+esc(m.id)+'">刪除</button>':'')+'</div>';
+        }).join('')+
+        (opt.canComment?'<div class="cmtin"><input type="text" maxlength="200" placeholder="想問什麼？例如：你的條件有沒有例外？"><button class="btn primary" data-send="'+esc(n.id)+'">送出</button></div>':'')+
+        '</div>';
+    }
+    return html;
+  }
+  function commentsOf(list,id){ return (list||[]).filter(function(c){ return c.noteId===id; }); }
+  /* 範例（老師投影片的內容） */
+  function exampleHtml(){
+    var ex={s1:{text:'這個六個正方形的排列，沒有辦法摺成正方體。\n因為：實際摺的時候，有兩個面重疊了。',shapes:[22]},
+      s2:{cond:'兩個正方形靠在同一邊',pred:'cannot',reason:'我試過這樣的組合，摺起來兩個面會重疊。',shapes:[22]},
+      s3:{text:'雖然同側，但可以成功！有一種排列也有兩個正方形在同一側，但實際摺起來並沒有重疊，而且可以摺成正方體。所以，我原來的臆測不一定正確。',shapes:[14],none:false},
+      s4:{text:'平面上位在同一側的兩個正方形，摺疊後不一定會重疊。還要觀察正方形之間的連接方式，以及摺疊後的相對位置，才能判斷能不能摺成正方體。'}};
+    return '<h2>👀 臆測牆範例</h2><div class="exhead">看看這位「預言家」怎麼從觀察、猜想，一路找到反例，再修正自己的想法。</div>'+
+      noteFull({cls:'範例',name:'預言家',content:ex,mark:'no'},null,{});
+  }
+  A.notes={STEPS:STEPS,MARKS:MARKS,blank:blank,fix:fix,done:done,hasAny:hasAny,dots:dots,markBadge:markBadge,
+    noteCard:noteCard,noteFull:noteFull,commentsOf:commentsOf,shapeChip:shapeChip,exampleHtml:exampleHtml};
+})();
+</script>
+
+<script>
+/* ===== 展開圖特徵手札：學生端 ===== */
+(function(){
+  var A=window.APP, $=A.$, esc=A.esc, N=null;
+  var notes=[], comments=[], curId=null, saveTimer=null, flushing=false, retryTimer=null;
+  var wall={notes:[],comments:[]}, wallTimer=null, tab='mine', loaded=false;
+  function me(){ return A.getMe?A.getMe():null; }
+  function pkey(){ var m=me(); return 'hexo_notes|'+m.cls+'|'+m.name; }
+  function pend(){ return A.store(pkey())||{}; }
+  function setPend(p){ if(Object.keys(p).length) A.store(pkey(),p); else A.unstore(pkey()); }
+  function newId(){ return 'n'+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36); }
+  function cur(){ for(var i=0;i<notes.length;i++) if(notes[i].id===curId) return notes[i]; return null; }
+  function setSync(t,bad){ var s=$('#nbSync'); s.textContent=t; s.className='sync'+(bad?' bad':''); }
+
+  /* ---------- 開啟 ---------- */
+  function open(){
+    N=A.notes; var m=me(); if(!m) return;
+    A.showView('notesView');
+    $('#nbTabWall').hidden=!m.wallEnabled;
+    switchTab('mine');
+    $('#nbEditor').innerHTML='<div class="empty2">載入中…</div>';
+    A.callServer('getMyNotes',m.cls,m.name).then(function(r){
+      if(!r.ok){ $('#nbEditor').innerHTML='<div class="empty2">'+esc(r.msg)+'</div>'; return; }
+      m.wallEnabled=r.wallEnabled; $('#nbTabWall').hidden=!m.wallEnabled;
+      notes=r.notes.map(function(n){ return {id:n.id,content:N.fix(n.content),mark:n.mark,created:n.created}; });
+      comments=r.comments||[];
+      /* 這台平板上還沒存到雲端的修改，以平板上的為準 */
+      var p=pend();
+      Object.keys(p).forEach(function(id){
+        var local=p[id], hit=null;
+        notes.forEach(function(n){ if(n.id===id) hit=n; });
+        if(local.deleted){ notes=notes.filter(function(n){ return n.id!==id; }); return; }
+        if(hit) hit.content=N.fix(local.content); else notes.push({id:id,content:N.fix(local.content),mark:'',created:local.created||Date.now()});
+      });
+      notes.sort(function(a,b){ return a.created-b.created; });
+      loaded=true;
+      if(!cur()) curId=notes.length?notes[notes.length-1].id:null;
+      render(); flush();
+    }).catch(function(e){ $('#nbEditor').innerHTML='<div class="empty2">手札載入失敗：'+esc(A.errText(e))+'<br><button class="btn small" id="nbRetry">再試一次</button></div>';
+      $('#nbRetry').onclick=open; });
+  }
+  function close(){ clearInterval(wallTimer); A.showView('appView'); }
+  $('#nbBack').addEventListener('click',close);
+  $('#nbBack2').addEventListener('click',close);
+  function switchTab(t){
+    tab=t;
+    $('#nbTabMine').className='btn small'+(t==='mine'?' on':'');
+    $('#nbTabWall').className='btn small'+(t==='wall'?' on':'');
+    $('#nbMine').hidden=(t!=='mine'); $('#nbWall').hidden=(t!=='wall');
+    clearInterval(wallTimer);
+    if(t==='wall'){ loadWall(); wallTimer=setInterval(function(){ if(!$('#notesView').hidden&&tab==='wall') loadWall(true); },30000); }
+  }
+  $('#nbTabMine').addEventListener('click',function(){ switchTab('mine'); render(); });
+  $('#nbTabWall').addEventListener('click',function(){ switchTab('wall'); });
+
+  /* ---------- 我的臆測 ---------- */
+  function render(){
+    if(!loaded) return;
+    $('#nbList').innerHTML=notes.map(function(n,i){
+      return '<span class="nbchip'+(n.id===curId?' on':'')+'" data-id="'+n.id+'">臆測 '+(i+1)+' '+N.dots(n.content)+' '+N.markBadge(n.mark)+'</span>';
+    }).join('')||'<span class="muted">還沒有臆測，按「＋ 新的臆測」開始寫第一則。</span>';
+    var n=cur();
+    if(!n){ $('#nbEditor').innerHTML='<div class="empty2">📒 每一則臆測都要走完四個步驟：<br>① 觀察特例 → ② 提出臆測 → ③ 尋找反例 → ④ 說明理由<br>不確定怎麼寫？先按「👀 看範例」。</div>'; return; }
+    var c=n.content, idx=notes.indexOf(n)+1, m=me();
+    function stepBox(s,inner){
+      return '<div class="step'+(N.done(c,s.k)?' done':'')+'" data-step="'+s.k+'" style="background:'+s.bg+'">'+
+        '<div class="sh"><span class="num">'+s.n+'</span>'+s.title+'<i class="ok">'+(N.done(c,s.k)?'✓ 完成':'還沒完成')+'</i></div>'+
+        '<div class="lead">'+s.lead+'</div><p class="q">'+s.q+'</p>'+inner+'</div>';
+    }
+    function ev(k){
+      return '<div class="ev">'+c[k].shapes.map(function(id){
+        var f=findFound(id), cube=m.cubes.indexOf(id)>=0;
+        return '<span class="evs'+(m.assembleEnabled&&f?' tap':'')+'" data-open="'+id+'">'+A.shapeSvg(A.shapeCells(id),9,'')+
+          '<span>'+(f?'第 '+f.no+' 號':'')+(cube?' 🧊':'')+'</span><button class="rm" data-rm="'+k+':'+id+'" title="拿掉">×</button></span>';
+      }).join('')+'<button class="btn small" data-pick="'+k+'">＋ 從收藏挑形狀</button></div>';
+    }
+    var S=N.STEPS;
+    var html='<div class="nbhead"><b>臆測 '+idx+'</b>'+N.markBadge(n.mark)+'<span class="sp"></span><button class="btn small ghost" data-act="del">刪除這則</button></div><div class="steps">';
+    html+=stepBox(S[0],'<textarea data-f="s1.text" placeholder="我發現……">'+esc(c.s1.text)+'</textarea>'+ev('s1'));
+    html+=stepBox(S[1],'<label>我猜想，如果……（條件）</label><textarea data-f="s2.cond" placeholder="例如：六個正方形排成一直線的時候">'+esc(c.s2.cond)+'</textarea>'+
+      '<div class="pred">那麼它 <button data-pred="can" class="'+(c.s2.pred==='can'?'on':'')+'">可以</button><button data-pred="cannot" class="'+(c.s2.pred==='cannot'?'on':'')+'">不可以</button> 摺成正方體。</div>'+
+      '<label>因為……</label><textarea data-f="s2.reason" placeholder="我的理由是……">'+esc(c.s2.reason)+'</textarea>'+ev('s2'));
+    html+=stepBox(S[2],ev('s3')+'<label>說明這個例子</label><textarea data-f="s3.text" placeholder="這個例子也符合條件，但是……">'+esc(c.s3.text)+'</textarea>'+
+      '<label class="chk"><input type="checkbox" data-none="1"'+(c.s3.none?' checked':'')+'> 我目前找不到反例</label>');
+    html+=stepBox(S[3],'<textarea data-f="s4.text" placeholder="因為……" style="min-height:110px">'+esc(c.s4.text)+'</textarea>');
+    html+='</div>';
+    var mine=N.commentsOf(comments,n.id);
+    if(mine.length) html+=N.noteFull(n,mine,{}).replace(/^[\s\S]*<div class="cmts">/,'<div class="cmts">');
+    $('#nbEditor').innerHTML=html;
+  }
+  function findFound(id){
+    var m=me(); if(!m) return null;
+    for(var i=0;i<m.found.length;i++) if(m.found[i].id===id) return {f:m.found[i],no:i+1};
+    return null;
+  }
+  function refreshDone(){
+    var n=cur(); if(!n) return;
+    N.STEPS.forEach(function(s){
+      var box=$('#nbEditor .step[data-step="'+s.k+'"]'); if(!box) return;
+      var d=N.done(n.content,s.k);
+      box.className='step'+(d?' done':'');
+      box.querySelector('.ok').textContent=d?'✓ 完成':'還沒完成';
+    });
+    var chip=$('#nbList .nbchip[data-id="'+n.id+'"] .dots');
+    if(chip) chip.outerHTML=N.dots(n.content);
+  }
+  $('#nbList').addEventListener('click',function(e){
+    var t=e.target; while(t&&t!==this&&!t.getAttribute('data-id')) t=t.parentNode;
+    if(!t||t===this) return;
+    curId=t.getAttribute('data-id'); render();
+  });
+  $('#nbNew').addEventListener('click',function(){
+    var n={id:newId(),content:N.blank(),mark:'',created:Date.now()};
+    notes.push(n); curId=n.id; render(); queue(n);
+  });
+  $('#nbExample').addEventListener('click',function(){ A.modal(A.notes.exampleHtml(),'我知道了',null,'note'); });
+
+  $('#nbEditor').addEventListener('input',function(e){
+    var f=e.target.getAttribute&&e.target.getAttribute('data-f'), n=cur();
+    if(!f||!n) return;
+    var p=f.split('.'); n.content[p[0]][p[1]]=e.target.value;
+    refreshDone(); queue(n);
+  });
+  $('#nbEditor').addEventListener('change',function(e){
+    var n=cur(); if(!n||!e.target.getAttribute('data-none')) return;
+    n.content.s3.none=e.target.checked; refreshDone(); queue(n);
+  });
+  $('#nbEditor').addEventListener('click',function(e){
+    var t=e.target, n=cur(); if(!n) return;
+    var pr=t.getAttribute('data-pred');
+    if(pr){ n.content.s2.pred=(n.content.s2.pred===pr?'':pr); render(); queue(n); return; }
+    var rm=t.getAttribute('data-rm');
+    if(rm){ var q=rm.split(':'); n.content[q[0]].shapes=n.content[q[0]].shapes.filter(function(x){ return x!==Number(q[1]); }); render(); queue(n); return; }
+    var pk=t.getAttribute('data-pick');
+    if(pk){ pick(pk); return; }
+    if(t.getAttribute('data-act')==='del'){
+      A.ask('確定要刪除「臆測 '+(notes.indexOf(n)+1)+'」嗎？','刪除','取消').then(function(ok){
+        if(!ok) return;
+        notes=notes.filter(function(x){ return x!==n; });
+        curId=notes.length?notes[notes.length-1].id:null;
+        var p=pend(); p[n.id]={deleted:true}; setPend(p); render(); flush();
+      });
+      return;
+    }
+    var op=t; while(op&&op!==this&&!(op.getAttribute&&op.getAttribute('data-open'))) op=op.parentNode;
+    if(op&&op!==this){
+      var id=Number(op.getAttribute('data-open')), f=findFound(id), m=me();
+      if(f&&m.assembleEnabled&&A.openFold) A.openFold({id:id,cells:f.f.cells,no:f.no,already:m.cubes.indexOf(id)>=0,back:'notesView',backLabel:'手札'});
+    }
+  });
+
+  /* 從收藏挑形狀 */
+  function pick(k){
+    var n=cur(), m=me(); if(!n||!m) return;
+    var sel=n.content[k].shapes.slice();
+    if(!m.found.length){ A.modal('<p>收藏裡還沒有形狀，先回工廠拼幾個吧！</p>','知道了'); return; }
+    var items=m.found.map(function(f,i){
+      var c=A.parse(f.cells);
+      return '<div class="slot got'+(sel.indexOf(f.id)>=0?' sel':'')+'" data-pk="'+f.id+'" style="cursor:pointer"><span class="no">'+(i+1)+'</span>'+
+        A.shapeSvg(c,A.fitUnit(c,58,50),'')+(m.cubes.indexOf(f.id)>=0?'<span class="cb">🧊</span>':'')+'</div>';
+    }).join('');
+    var title={s1:'① 觀察特例',s2:'② 提出臆測',s3:'③ 尋找反例'}[k];
+    A.modal('<h2>從收藏挑形狀</h2><p class="sub">要放進「'+title+'」的形狀（點一下選取，再點一下取消；🧊＝已經摺成正方體）</p>'+
+      '<div class="slots" style="text-align:left;margin-bottom:14px">'+items+'</div>','完成',null,'note').then(function(){
+      n.content[k].shapes=sel; render(); queue(n);
+    });
+    var box=document.querySelectorAll('.modal'); box=box[box.length-1];
+    box.addEventListener('click',function(e){
+      var t=e.target; while(t&&t!==box&&!(t.getAttribute&&t.getAttribute('data-pk'))) t=t.parentNode;
+      if(!t||t===box) return;
+      var id=Number(t.getAttribute('data-pk')), i=sel.indexOf(id);
+      if(i>=0){ sel.splice(i,1); t.classList.remove('sel'); } else { sel.push(id); t.classList.add('sel'); }
+    });
+  }
+
+  /* ---------- 存檔：先存平板，再送雲端 ---------- */
+  function queue(n){
+    var p=pend(); p[n.id]={content:n.content,created:n.created,v:Date.now()}; setPend(p);
+    setSync('✏️ 編輯中…');
+    clearTimeout(saveTimer); saveTimer=setTimeout(flush,1500);
+  }
+  function flush(){
+    var m=me(); if(!m||flushing) return;
+    var p=pend(), ids=Object.keys(p);
+    if(!ids.length){ setSync('☁ 已存檔'); return; }
+    flushing=true; setSync('☁ 存檔中…');
+    var id=ids[0], item=p[id];
+    var call=item.deleted?A.callServer('deleteNote',m.cls,m.name,id):A.callServer('saveNote',m.cls,m.name,{id:id,content:item.content});
+    call.then(function(){
+      flushing=false;
+      var now=pend();
+      if(now[id]&&(now[id].v===item.v||item.deleted)){ delete now[id]; setPend(now); }
+      flush();
+    }).catch(function(e){
+      flushing=false;
+      setSync('⚠ 還沒存到雲端，會自動重試（'+A.errText(e)+'）',true);
+      clearTimeout(retryTimer); retryTimer=setTimeout(flush,15000);
+    });
+  }
+
+  /* ---------- 臆測牆 ---------- */
+  function loadWall(quiet){
+    var m=me(); if(!m) return;
+    if(!quiet) $('#nbWallGrid').innerHTML='<div class="empty2">載入中…</div>';
+    A.callServer('getWall',m.cls,m.name).then(function(r){
+      if(!r.ok){ $('#nbWallGrid').innerHTML='<div class="empty2">'+esc(r.msg)+'</div>'; $('#nbTabWall').hidden=true; m.wallEnabled=false; return; }
+      wall={notes:r.notes.filter(function(n){ return A.notes.hasAny(A.notes.fix(n.content)); }),comments:r.comments};
+      wall.notes.sort(function(a,b){ return b.updated-a.updated; });
+      renderWall();
+    }).catch(function(e){ if(!quiet) $('#nbWallGrid').innerHTML='<div class="empty2">載入失敗：'+esc(A.errText(e))+'</div>'; });
+  }
+  function renderWall(){
+    $('#nbWallGrid').innerHTML=wall.notes.map(function(n){
+      return A.notes.noteCard(n,{commentCount:A.notes.commentsOf(wall.comments,n.id).length});
+    }).join('')||'<div class="empty2">牆上還沒有臆測。</div>';
+  }
+  $('#nbWallRefresh').addEventListener('click',function(){ loadWall(); });
+  $('#nbWallGrid').addEventListener('click',function(e){
+    var t=e.target; while(t&&t!==this&&!(t.getAttribute&&t.getAttribute('data-note'))) t=t.parentNode;
+    if(!t||t===this) return;
+    showWallNote(t.getAttribute('data-note'));
+  });
+  function showWallNote(id){
+    var n=null; wall.notes.forEach(function(x){ if(x.id===id) n=x; });
+    if(!n) return;
+    var html=function(){ return A.notes.noteFull(n,A.notes.commentsOf(wall.comments,id),{canComment:true}); };
+    A.modal('<div class="wbody">'+html()+'</div>','關閉',null,'note');
+    var box=document.querySelectorAll('.modal'); box=box[box.length-1];
+    box.addEventListener('click',function(e){
+      var nid=e.target.getAttribute&&e.target.getAttribute('data-send'); if(!nid) return;
+      var inp=box.querySelector('.cmtin input'), text=inp.value.replace(/^\s+|\s+$/g,''), m=me();
+      if(!text){ inp.focus(); return; }
+      e.target.disabled=true; e.target.textContent='送出中…';
+      A.callServer('addComment',m.cls,m.name,nid,text).then(function(r){
+        wall.comments.push(r.comment);
+        if(r.comment.noteId&&notes.some(function(x){ return x.id===r.comment.noteId; })) comments.push(r.comment);
+        box.querySelector('.wbody').innerHTML=html(); renderWall();
+      }).catch(function(err){ e.target.disabled=false; e.target.textContent='送出'; A.toast('留言失敗：'+A.errText(err)); });
+    });
+    box.addEventListener('keydown',function(e){ if(e.key==='Enter'&&e.target.tagName==='INPUT'){ var b=box.querySelector('[data-send]'); if(b) b.click(); } });
+  }
+
+  A.openNotebook=open;
+  A.notebookFlush=flush;
+  window.APP_NOTES_OK=true;
+})();
+</script>
+
+<style>
+.mnmain{max-width:1100px;margin:14px auto;display:flex;flex-direction:column;gap:16px}
+.mnrule h2{font-size:20px;margin-bottom:8px}
+.mnrule ul{margin:6px 0 12px;padding-left:22px;line-height:1.75;font-size:15px}
+.mnrule .best{background:#fff6d8;border-radius:10px;padding:8px 12px;margin:0 0 12px;font-size:15px}
+.mnrule .btn.big{max-width:360px}
+table.mnb{width:100%;border-collapse:collapse;font-size:15px}
+table.mnb th{text-align:left;color:var(--muted);font-weight:400;font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+table.mnb td{padding:8px;border-bottom:1px solid #f0ebe1}
+table.mnb tr.me td{background:#eef3fd;font-weight:700}
+table.mnb td.rk{width:3.5em;font-weight:700}
+.mnhud{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:16px;position:sticky;top:calc(56px + var(--embed-top));z-index:3}
+.mnhud b{font-size:22px;color:var(--accent-d)}
+.mnhud .sp{flex:1}
+.mngrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px}
+.mncard{position:relative;height:100px;border-radius:14px;background:#fff;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.06);transition:transform .15s}
+.mncard:active{transform:scale(.96)}
+.mncard.ok{background:#e6f5ec;border-color:var(--ok);cursor:default}
+.mncard.ok:after{content:'🧊';position:absolute;right:6px;top:4px;font-size:16px}
+.mncard.boom{background:#fdecea;border-color:var(--bad);animation:shake .4s;cursor:default}
+.mncard.boom:after{content:'💥';position:absolute;right:6px;top:2px;font-size:20px}
+.mncard.off{opacity:.45;cursor:default}
+.mnpop{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:40;pointer-events:none;font-size:30px;font-weight:800;color:var(--ok);text-shadow:0 2px 0 #fff,0 0 10px #fff;opacity:0}
+.mnpop.go{animation:mnup .9s ease-out}
+.mnpop.bonus{color:#d0841a;font-size:34px}
+@keyframes mnup{0%{opacity:0;transform:translate(-50%,-30%) scale(.8)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-110%) scale(1)}}
+.mnres .big{font-size:44px;font-weight:800;color:var(--accent-d);margin:4px 0}
+.mnres .shape{display:inline-block;background:#fdecea;border-radius:12px;padding:10px;margin:6px 0}
+.mnres p{margin:6px 0 !important;font-size:16px !important}
+.mnres .btn{margin:4px}
+.confetti{position:absolute;top:-12px;width:10px;height:16px;border-radius:2px;animation:fall linear infinite;opacity:.9}
+@keyframes fall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(560px) rotate(540deg)}}
+.modal .box.party{position:relative;overflow:hidden;max-width:460px}
+.modal .box.party .inner{position:relative;z-index:1}
+</style>
+
+<!-- ============ 展開圖組裝踩地雷 ============ -->
+<section id="mineView" class="view" hidden>
+  <nav><div class="in gut">
+    <div class="who"><b>💣 展開圖組裝踩地雷</b><span id="mnInfo" class="sync"></span></div>
+    <div class="acts"><button id="mnBack" class="btn small">← 回到工廠</button></div>
+  </div></nav>
+  <main class="mnmain gut">
+    <div id="mnStart">
+      <div class="card mnrule">
+        <h2>遊戲規則</h2>
+        <ul>
+          <li>畫面會排出<b>你收藏裡的六連塊</b>。點一個你認為<b>能摺成正方體</b>的形狀。</li>
+          <li>點對了 <b>+1 分</b>；點對第 5、8、10 個時，各再<b>額外 +1 分</b>。</li>
+          <li>點到<b>不能</b>摺成正方體的形狀，就是踩到地雷 💥，這一局結束。</li>
+          <li>把正方體展開圖<b>全部找出來</b>，再加 1 分，最高 <b>15 分</b>。同分時，用的時間越短排越前面。</li>
+        </ul>
+        <div id="mnBest" class="best" hidden></div>
+        <button id="mnGo" class="btn big primary" disabled>載入中…</button>
+      </div>
+      <div class="card">
+        <h2 style="font-size:17px;margin-bottom:8px">🏆 排行榜 <span class="muted" style="font-size:13px;font-weight:400">（每個人最好的一次）</span></h2>
+        <div class="tablewrap"><table class="mnb" id="mnBoard"></table></div>
+      </div>
+    </div>
+    <div id="mnPlay" hidden>
+      <div class="mnhud">
+        <span>分數 <b id="mnScore">0</b></span>
+        <span>點對 <b id="mnCorrect">0</b> 個</span>
+        <span>⏱ <b id="mnTime">0.0</b> 秒</span>
+        <span class="sp"></span>
+        <button id="mnQuit" class="btn small ghost">放棄這局</button>
+      </div>
+      <div id="mnGrid" class="mngrid" style="margin-top:14px"></div>
+    </div>
+  </main>
+  <div id="mnPop" class="mnpop"></div>
+  <footer class="endbar gut"><div class="in">
+    <span class="muted">放棄的那一局不會記成績。</span>
+    <button id="mnBack2" class="btn small">← 回到工廠</button>
+  </div></footer>
+</section>
+
+<script>
+/* ===== 展開圖組裝踩地雷 ===== */
+(function(){
+  var A=window.APP, $=A.$, esc=A.esc;
+  var info=null, game=null, timer=null;
+  function me(){ return A.getMe?A.getMe():null; }
+
+  function open(){
+    var m=me(); if(!m) return;
+    A.showView('mineView');
+    showStart();
+    load();
+  }
+  function load(){
+    var m=me();
+    $('#mnGo').disabled=true; $('#mnGo').textContent='載入中…';
+    A.callServer('getMineGame',m.cls,m.name).then(function(r){
+      if(!r.ok){ $('#mnGo').textContent=r.msg; return; }
+      info=r; renderStart();
+    }).catch(function(e){ $('#mnGo').textContent='載入失敗：'+A.errText(e); $('#mnGo').disabled=false; $('#mnGo').onclick=load; });
+  }
+  function close(){ stopTimer(); game=null; A.showView('appView'); }
+  $('#mnBack').addEventListener('click',function(){ if(game) quitAsk(close); else close(); });
+  $('#mnBack2').addEventListener('click',function(){ if(game) quitAsk(close); else close(); });
+
+  function showStart(){ $('#mnStart').hidden=false; $('#mnPlay').hidden=true; }
+  function renderStart(){
+    var m=me();
+    $('#mnGo').onclick=null;
+    if(!m.found.length){ $('#mnGo').disabled=true; $('#mnGo').textContent='收藏裡還沒有六連塊，先去工廠拼幾個吧！'; }
+    else { $('#mnGo').disabled=false; $('#mnGo').textContent='▶ 開始遊戲（收藏裡有 '+m.found.length+' 個六連塊）'; }
+    var b=info.mine;
+    $('#mnBest').hidden=!b;
+    if(b) $('#mnBest').innerHTML='你最好的成績：<b>'+b.score+' 分</b>（'+b.time+' 秒）・已經玩了 '+b.plays+' 次';
+    renderBoard(info.board);
+  }
+  function renderBoard(board){
+    var m=me(), medal=['🥇','🥈','🥉'];
+    $('#mnBoard').innerHTML='<tr><th>名次</th><th>姓名</th><th>最佳分數</th><th>時間</th><th>次數</th></tr>'+
+      (board.length?board.map(function(b,i){
+        var mine=(b.cls===m.cls&&b.name===m.name);
+        return '<tr class="'+(mine?'me':'')+'"><td class="rk">'+(medal[i]||(i+1))+'</td><td>'+esc(b.cls)+' '+esc(b.name)+(b.result==='full'?' 🏆':'')+'</td>'+
+          '<td>'+b.score+' 分</td><td>'+b.time+' 秒</td><td>'+b.plays+'</td></tr>';
+      }).join(''):'<tr><td colspan="5" class="muted">還沒有人玩過，搶第一名吧！</td></tr>');
+  }
+
+  /* ---------- 開始一局 ---------- */
+  $('#mnGo').addEventListener('click',function(){
+    var m=me(); if(!info||!m||!m.found.length) return;
+    var list=m.found.map(function(f,i){ return {id:f.id,cells:f.cells,no:i+1}; });
+    for(var i=list.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=list[i]; list[i]=list[j]; list[j]=t; }
+    var owned=list.filter(function(x){ return info.netIds.indexOf(x.id)>=0; }).length;
+    game={list:list,picks:[],score:0,correct:0,owned:owned,t0:Date.now(),over:false};
+    $('#mnGrid').innerHTML=list.map(function(x,k){
+      var c=A.parse(x.cells);
+      return '<div class="mncard" data-k="'+k+'" data-id="'+x.id+'">'+A.shapeSvg(c,A.fitUnit(c,76,72),'')+'</div>';
+    }).join('');
+    $('#mnStart').hidden=true; $('#mnPlay').hidden=false;
+    hud(); stopTimer(); timer=setInterval(hud,100);
+    window.scrollTo(0,0);
+  });
+  function secs(){ return game?Math.round((Date.now()-game.t0)/100)/10:0; }
+  function hud(){
+    if(!game) return;
+    $('#mnScore').textContent=game.score;
+    $('#mnCorrect').textContent=game.correct;
+    $('#mnTime').textContent=(game.over?game.final:secs()).toFixed(1);
+  }
+  function stopTimer(){ clearInterval(timer); timer=null; }
+  function pop(text,bonus){
+    var p=$('#mnPop'); p.textContent=text; p.className='mnpop'+(bonus?' bonus':'');
+    void p.offsetWidth; p.className='mnpop go'+(bonus?' bonus':'');
+  }
+
+  $('#mnGrid').addEventListener('click',function(e){
+    if(!game||game.over) return;
+    var t=e.target; while(t&&t!==this&&!(t.getAttribute&&t.getAttribute('data-k'))) t=t.parentNode;
+    if(!t||t===this) return;
+    var k=Number(t.getAttribute('data-k')), x=game.list[k];
+    if(game.picks.indexOf(x.id)>=0) return;
+    game.picks.push(x.id);
+    if(info.netIds.indexOf(x.id)<0){
+      t.className='mncard boom';
+      end('mine',x);
+      return;
+    }
+    t.className='mncard ok';
+    game.correct++; game.score++;
+    if(info.bonusAt.indexOf(game.correct)>=0){ game.score++; pop('🎁 第 '+game.correct+' 個！額外 +1',true); }
+    else pop('+1');
+    hud();
+    if(game.correct>=game.owned) end(game.owned===info.netIds.length?'full':'all');
+  });
+
+  function quitAsk(after){
+    A.ask('確定要放棄這一局嗎？放棄的成績不會記錄。','放棄','繼續玩').then(function(ok){
+      if(!ok) return;
+      stopTimer(); game=null; showStart();
+      if(after) after();
+    });
+  }
+  $('#mnQuit').addEventListener('click',function(){ quitAsk(null); });
+
+  /* ---------- 一局結束 ---------- */
+  function end(kind,boomShape){
+    game.over=true; game.final=secs(); stopTimer(); hud();
+    A.$$('#mnGrid .mncard').forEach(function(c){ if(c.className==='mncard') c.className='mncard off'; });
+    var m=me(), g=game;
+    A.callServer('saveMineGame',m.cls,m.name,g.picks,g.final).then(function(r){
+      info.board=r.board; info.mine=r.mine;
+      g.score=r.score; if(game===g) hud();
+      setTimeout(function(){ showResult(r,boomShape); },kind==='mine'?700:400);
+    }).catch(function(e){
+      setTimeout(function(){
+        A.modal('<p>成績存檔失敗：'+esc(A.errText(e))+'<br>這一局 '+g.score+' 分（點對 '+g.correct+' 個）</p>','知道了').then(function(){ game=null; showStart(); renderStart(); });
+      },500);
+    });
+  }
+  function showResult(r,boomShape){
+    var m=me();
+    var rankLine='<p>你在排行榜上是<b>第 '+r.rank+' 名</b>（最好的成績 '+r.mine.score+' 分）</p>';
+    var scoreLine='<div class="big">'+r.score+' 分</div><p>點對 '+r.correct+' 個・'+r.seconds+' 秒</p>';
+    var done=function(v){
+      if(v==='fold'&&boomShape&&A.openFold){
+        game=null; showStart(); renderStart();
+        A.openFold({id:boomShape.id,cells:boomShape.cells,no:boomShape.no,already:m.cubes.indexOf(boomShape.id)>=0,back:'mineView',backLabel:'踩地雷'});
+        return;
+      }
+      game=null; showStart(); renderStart();
+      if(v==='1') $('#mnGo').click();
+    };
+    if(r.result==='full'){
+      var conf='';
+      var cols=['#ef7d22','#2f6fde','#2e9e5b','#f5b301','#d64541','#8b5cf6'];
+      for(var i=0;i<40;i++){
+        conf+='<i class="confetti" style="left:'+Math.round(Math.random()*100)+'%;background:'+cols[i%cols.length]+';animation-duration:'+(1.8+Math.random()*1.8).toFixed(2)+'s;animation-delay:'+(Math.random()*1.5).toFixed(2)+'s"></i>';
+      }
+      A.modal(conf+'<div class="inner mnres"><div class="trophy">🏆</div><h2 style="margin:8px 0">完美破關！</h2>'+
+        '<p>11 種正方體展開圖，你全部都找出來了！</p>'+scoreLine+rankLine+'</div>','再玩一次','看排行榜','party').then(done);
+      return;
+    }
+    if(r.result==='all'){
+      A.modal('<div class="mnres"><div class="trophy">✨</div><h2 style="margin:8px 0">收藏裡的展開圖都找出來了！</h2>'+
+        '<p>一個地雷都沒踩到。收藏越完整，分數就越高喔！</p>'+scoreLine+rankLine+'</div>','再玩一次','看排行榜').then(done);
+      return;
+    }
+    var c=A.parse(boomShape.cells);
+    A.modal('<div class="mnres"><div class="trophy">💥</div><h2 style="margin:8px 0">踩到地雷了！</h2>'+
+      '<div class="shape">'+A.shapeSvg(c,A.fitUnit(c,110,90),'')+'</div><p>這個形狀<b>不能</b>摺成正方體。</p>'+scoreLine+rankLine+
+      (m.assembleEnabled?'<button class="btn blue" data-v="fold">📦 去組裝看看為什麼</button>':'')+'</div>','再玩一次','看排行榜').then(done);
+  }
+
+  A.openMines=open;
+  window.APP_MINES_OK=true;
+})();
+</script>
+
+
+<!-- 3D 元件（組裝工作台用） -->
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<div id="offlineTag">離線替代版・進度只存在這台裝置</div>
+</body>
+</html>
