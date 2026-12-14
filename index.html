@@ -3404,6 +3404,80 @@ table.mnb td.rk{width:3.5em;font-weight:700}
 
 <!-- 3D 元件（組裝工作台用） -->
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- 離線版專用：「組裝工廠」——輸入密碼後，可以組裝全部 35 種六連塊（不記錄成績）。由 tools/build-offline.js 嵌進 offline/index.html -->
+<style>
+.asmmain{max-width:1100px;margin:14px auto;display:flex;flex-direction:column;gap:14px}
+.asmgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px}
+.asmcard{position:relative;height:108px;border-radius:14px;background:#fff;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.06);transition:transform .15s}
+.asmcard:active{transform:scale(.96)}
+.asmcard .no{position:absolute;left:8px;top:5px;font-size:13px;font-weight:700;color:var(--muted)}
+.asmcard.seen{border-color:var(--blue);background:#f5f8ff}
+</style>
+
+<section id="asmView" class="view" hidden>
+  <nav><div class="in gut">
+    <div class="who"><b>🏭 組裝工廠</b><span class="sync">全部 35 種六連塊</span></div>
+    <div class="acts"><button id="asmBack" class="btn small">← 回到工廠</button></div>
+  </div></nav>
+  <main class="asmmain gut">
+    <div class="card"><b>點一個六連塊，就可以用 3D 把它摺摺看。</b>
+      <span class="muted">每一條邊都有滑桿，也可以一鍵全部摺 90°。看看哪些能摺成正方體、哪些會疊在一起！（藍框＝這次打開過的）</span></div>
+    <div id="asmGrid" class="asmgrid"></div>
+  </main>
+</section>
+
+<script>
+(function(){
+  var A=window.APP; if(!A) return;
+  var $=A.$, PW='swps', KEY='hexo_asm_ok', seen={};
+
+  var acts=document.querySelector('#appView nav .acts');
+  if(acts){
+    var b=document.createElement('button');
+    b.id='btnAsm'; b.className='btn small blue'; b.textContent='🏭 組裝工廠';
+    acts.insertBefore(b,acts.firstChild);
+    b.addEventListener('click',enter);
+  }
+
+  function unlocked(){ try{ return sessionStorage.getItem(KEY)==='1'; }catch(e){ return false; } }
+  function enter(){
+    if(unlocked()){ open(); return; }
+    var val='';
+    A.modal('<h2>🏭 組裝工廠</h2><p class="sub">請輸入老師給的密碼</p>'+
+      '<input id="asmPw" type="password" autocomplete="off" autocapitalize="off" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:10px;font-size:18px">',
+      '進入','取消').then(function(v){
+      if(v!=='1') return;
+      if(val.replace(/^\s+|\s+$/g,'').toLowerCase()!==PW){ A.toast('密碼不對喔，再問問老師'); return; }
+      try{ sessionStorage.setItem(KEY,'1'); }catch(e){}
+      open();
+    });
+    var inp=document.getElementById('asmPw');
+    if(inp){
+      inp.addEventListener('input',function(){ val=inp.value; });
+      inp.addEventListener('keydown',function(e){
+        if(e.key==='Enter'){ var ok=document.querySelector('.modal [data-v="1"]'); if(ok) ok.click(); }
+      });
+      setTimeout(function(){ inp.focus(); },50);
+    }
+  }
+  function open(){ render(); A.showView('asmView'); }
+  function render(){
+    $('#asmGrid').innerHTML=A.SHOW.map(function(s,i){
+      var c=A.parse(s), id=i+1;
+      return '<div class="asmcard'+(seen[id]?' seen':'')+'" data-id="'+id+'"><span class="no">'+id+'</span>'+A.shapeSvg(c,A.fitUnit(c,78,74),'')+'</div>';
+    }).join('');
+  }
+  $('#asmGrid').addEventListener('click',function(e){
+    var t=e.target; while(t&&t!==this&&!(t.getAttribute&&t.getAttribute('data-id'))) t=t.parentNode;
+    if(!t||t===this||!A.openFold) return;
+    var id=Number(t.getAttribute('data-id'));
+    seen[id]=true; t.className='asmcard seen';
+    A.openFold({id:id,cells:A.SHOW[id-1],no:id,teacher:true,back:'asmView',backLabel:'組裝工廠'});
+  });
+  $('#asmBack').addEventListener('click',function(){ A.showView('appView'); });
+})();
+</script>
+
 <div id="offlineTag">離線替代版・進度只存在這台裝置</div>
 </body>
 </html>
