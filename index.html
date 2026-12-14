@@ -905,9 +905,7 @@ function saveMineGame(cls, name, picks, seconds) {
   const s = checkStudent_(cls, name);
   if (!flags_().minesEnabled) throw new Error('老師目前沒有開放踩地雷');
   const found = {};
-  rows_(SHEET_FOUND).forEach(function (r) {
-    if (str_(r[1]) === s.cls && str_(r[2]) === s.name) found[Number(r[3])] = true;
-  });
+  for (let i = 1; i <= TOTAL_SHAPES; i++) found[i] = true;
   let netsOwned = 0;
   CUBE_NET_IDS.forEach(function (id) { if (found[id]) netsOwned++; });
   let score = 0, correct = 0, hitMine = false;
@@ -958,6 +956,7 @@ function resetStudent(pw, cls, name) {
 </script>
 <script>
 (function () {
+  window.HEXO_OFFLINE = true;
   var P = {};
   location.search.replace(/^\?/, '').split('&').forEach(function (kv) {
     var a = kv.split('='); if (a[0]) P[a[0]] = a[1];
@@ -2794,6 +2793,127 @@ function resetStudent(pw, cls, name) {
   var notes=[], comments=[], curId=null, saveTimer=null, flushing=false, retryTimer=null;
   var wall={notes:[],comments:[]}, wallTimer=null, tab='mine', loaded=false;
   function me(){ return A.getMe?A.getMe():null; }
+  /* 離線版：挑形狀用全部 35 種，並可以把臆測存成圖片 */
+  var ALL=!!window.HEXO_OFFLINE;
+
+  /* ---------- 存成圖片（畫在 canvas 上，不需要網路） ---------- */
+  function exportNote(n,idx){
+    var name=A.store('hexo_export_name')||'';
+    A.modal('<h2>🖼 存成圖片</h2><p class="sub">把「臆測 '+idx+'」做成一張圖片，可以存進平板的照片。</p>'+
+      '<label style="display:block;text-align:left;margin:10px 0 4px">名字（會寫在圖片上，可以不填）</label>'+
+      '<input id="xpName" maxlength="20" value="'+esc(name)+'" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:10px">',
+      '產生圖片','取消','note').then(function(v){
+      if(v!=='1') return;
+      A.store('hexo_export_name',name);
+      var cv=drawNote(n,idx,name);
+      showImage(cv,'臆測'+idx+(name?'-'+name:'')+'.png');
+    });
+    var inp=document.getElementById('xpName');
+    if(inp) inp.addEventListener('input',function(){ name=inp.value.replace(/^\s+|\s+$/g,''); });
+  }
+  function drawNote(n,idx,name){
+    var c=N.fix(n.content), S=N.STEPS, W=1200, P=56, IW=W-P*2;
+    var FONT='"PingFang TC","Noto Sans TC","Microsoft JhengHei","Heiti TC",sans-serif';
+    var cv=document.createElement('canvas'); cv.width=W; cv.height=8000;
+    var g=cv.getContext('2d'), y=P;
+    function font(sz,b){ g.font=(b?'bold ':'')+sz+'px '+FONT; }
+    function wrap(t,maxW){
+      var out=[];
+      String(t||'').split('\n').forEach(function(line){
+        var cur='';
+        for(var i=0;i<line.length;i++){
+          var ch=line.charAt(i);
+          if(g.measureText(cur+ch).width>maxW&&cur){ out.push(cur); cur=ch; } else cur+=ch;
+        }
+        out.push(cur);
+      });
+      return out;
+    }
+    function text(t,x,maxW,sz,color,b,lh){
+      font(sz,b); g.fillStyle=color; g.textBaseline='top';
+      wrap(t,maxW).forEach(function(l){ g.fillText(l,x,y); y+=lh||Math.round(sz*1.6); });
+    }
+    function rr(x,yy,w,h,r,fill,stroke){
+      g.beginPath(); g.moveTo(x+r,yy); g.arcTo(x+w,yy,x+w,yy+h,r); g.arcTo(x+w,yy+h,x,yy+h,r); g.arcTo(x,yy+h,x,yy,r); g.arcTo(x,yy,x+w,yy,r); g.closePath();
+      if(fill){ g.fillStyle=fill; g.fill(); } if(stroke){ g.strokeStyle=stroke; g.lineWidth=2; g.stroke(); }
+    }
+    function shapes(list,x0,maxW){
+      if(!list.length) return;
+      var u=20, gap=26, x=x0, rowH=0;
+      list.forEach(function(id){
+        var cells=A.norm(A.shapeCells(id)), w=0, h=0;
+        cells.forEach(function(q){ if(q[0]+1>w) w=q[0]+1; if(q[1]+1>h) h=q[1]+1; });
+        var bw=Math.max(w*u,90)+20, bh=h*u+52;
+        if(x+bw>x0+maxW){ x=x0; y+=rowH+gap/2; rowH=0; }
+        rr(x,y,bw,bh,12,'#ffffff','#e6dccb');
+        var ox=x+(bw-w*u)/2, oy=y+10;
+        cells.forEach(function(q){ rr(ox+q[0]*u+1,oy+q[1]*u+1,u-2,u-2,3,'#ef7d22'); });
+        var f=findFound(id); font(20,false); g.fillStyle='#6b6255'; g.textAlign='center';
+        g.fillText(f?'第 '+f.no+' 號':'',x+bw/2,y+h*u+20); g.textAlign='left';
+        x+=bw+gap/2; if(bh>rowH) rowH=bh;
+      });
+      y+=rowH+14;
+    }
+    g.fillStyle='#fffaf2'; g.fillRect(0,0,W,cv.height);
+    text('六連塊組合工廠・展開圖特徵手札',P,IW,40,'#c9620f',true,56);
+    var d=new Date();
+    text('臆測 '+idx+(name?'　'+name:'')+'　'+d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate(),P,IW,28,'#5f564a',false,48);
+    y+=10;
+    var NUM=['①','②','③','④'];
+    var main=g, scratch=document.createElement('canvas').getContext('2d');
+    scratch.canvas.width=W; scratch.canvas.height=4000;
+    function body(st,i){
+      var X=P+28, MW=IW-56, NUM=['①','②','③','④'];
+      y+=24;
+      var pad=y;
+      text(NUM[i]+' '+st.title,X,MW,32,'#2b2b2b',true,46);
+      font(24,true); g.fillStyle=N.done(c,st.k)?'#2e9e5b':'#a89f92'; g.textAlign='right';
+      g.fillText(N.done(c,st.k)?'✓ 完成':'還沒完成',P+IW-28,pad+4); g.textAlign='left';
+      text(st.lead,X,MW,22,'#7a6f60',false,38);
+      var empty='（還沒寫）';
+      if(st.k==='s1'){ text(c.s1.text||empty,X,MW,26,'#2b2b2b'); y+=6; shapes(c.s1.shapes,X,MW); }
+      if(st.k==='s2'){
+        var pred=c.s2.pred==='can'?'可以':(c.s2.pred==='cannot'?'不可以':'……');
+        text('我猜想，如果'+(c.s2.cond||'……')+'，那麼它「'+pred+'」摺成正方體。',X,MW,26,'#2b2b2b');
+        text('因為'+(c.s2.reason||'……'),X,MW,26,'#2b2b2b'); y+=6; shapes(c.s2.shapes,X,MW);
+      }
+      if(st.k==='s3'){
+        if(c.s3.none) text('我目前找不到反例。',X,MW,26,'#2b2b2b');
+        else { shapes(c.s3.shapes,X,MW); text(c.s3.text||empty,X,MW,26,'#2b2b2b'); }
+      }
+      if(st.k==='s4') text(c.s4.text||empty,X,MW,26,'#2b2b2b');
+      y+=18;
+    }
+    S.forEach(function(st,i){
+      var top=y;
+      g=scratch; body(st,i); var h=y-top;
+      g=main; y=top;
+      rr(P,top,IW,h,22,st.bg);
+      body(st,i);
+      y+=22;
+    });
+    text('離線替代版匯出・進度只存在這台平板',P,IW,20,'#a89f92',false,30);
+    y+=P-20;
+    var out=document.createElement('canvas'); out.width=W; out.height=y;
+    out.getContext('2d').drawImage(cv,0,0);
+    return out;
+  }
+  function showImage(cv,fname){
+    var url=cv.toDataURL('image/png'), file=null;
+    cv.toBlob(function(b){ try{ file=new File([b],fname,{type:'image/png'}); }catch(e){ file=null; } },'image/png');
+    A.modal('<h2>圖片做好了！</h2><p class="sub">iPad：<b>長按圖片</b> →「加入照片」；或按下方的「分享／儲存」。</p>'+
+      '<img src="'+url+'" alt="臆測圖片" style="width:100%;border:1px solid #eee;border-radius:12px;margin:8px 0;-webkit-touch-callout:default">'+
+      '<p style="margin:6px 0 2px"><button class="btn blue" id="xpShare">📤 分享／儲存</button></p>','完成',null,'note');
+    var btn=document.getElementById('xpShare');
+    if(btn) btn.addEventListener('click',function(){
+      if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+        navigator.share({files:[file],title:fname}).catch(function(){});
+        return;
+      }
+      var a=document.createElement('a'); a.href=url; a.download=fname;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    });
+  }
   function pkey(){ var m=me(); return 'hexo_notes|'+m.cls+'|'+m.name; }
   function pend(){ return A.store(pkey())||{}; }
   function setPend(p){ if(Object.keys(p).length) A.store(pkey(),p); else A.unstore(pkey()); }
@@ -2861,10 +2981,10 @@ function resetStudent(pw, cls, name) {
         var f=findFound(id), cube=m.cubes.indexOf(id)>=0;
         return '<span class="evs'+(m.assembleEnabled&&f?' tap':'')+'" data-open="'+id+'">'+A.shapeSvg(A.shapeCells(id),9,'')+
           '<span>'+(f?'第 '+f.no+' 號':'')+(cube?' 🧊':'')+'</span><button class="rm" data-rm="'+k+':'+id+'" title="拿掉">×</button></span>';
-      }).join('')+'<button class="btn small" data-pick="'+k+'">＋ 從收藏挑形狀</button></div>';
+      }).join('')+'<button class="btn small" data-pick="'+k+'">'+(ALL?'＋ 從圖庫挑形狀':'＋ 從收藏挑形狀')+'</button></div>';
     }
     var S=N.STEPS;
-    var html='<div class="nbhead"><b>臆測 '+idx+'</b>'+N.markBadge(n.mark)+'<span class="sp"></span><button class="btn small ghost" data-act="del">刪除這則</button></div><div class="steps">';
+    var html='<div class="nbhead"><b>臆測 '+idx+'</b>'+N.markBadge(n.mark)+'<span class="sp"></span>'+(ALL?'<button class="btn small blue" data-act="img">🖼 存成圖片</button> ':'')+'<button class="btn small ghost" data-act="del">刪除這則</button></div><div class="steps">';
     html+=stepBox(S[0],'<textarea data-f="s1.text" placeholder="我發現……">'+esc(c.s1.text)+'</textarea>'+ev('s1'));
     html+=stepBox(S[1],'<label>我猜想，如果……（條件）</label><textarea data-f="s2.cond" placeholder="例如：六個正方形排成一直線的時候">'+esc(c.s2.cond)+'</textarea>'+
       '<div class="pred">那麼它 <button data-pred="can" class="'+(c.s2.pred==='can'?'on':'')+'">可以</button><button data-pred="cannot" class="'+(c.s2.pred==='cannot'?'on':'')+'">不可以</button> 摺成正方體。</div>'+
@@ -2879,6 +2999,7 @@ function resetStudent(pw, cls, name) {
   }
   function findFound(id){
     var m=me(); if(!m) return null;
+    if(ALL) return A.SHOW[id-1]?{f:{id:id,cells:A.SHOW[id-1]},no:id}:null;
     for(var i=0;i<m.found.length;i++) if(m.found[i].id===id) return {f:m.found[i],no:i+1};
     return null;
   }
@@ -2922,6 +3043,7 @@ function resetStudent(pw, cls, name) {
     if(rm){ var q=rm.split(':'); n.content[q[0]].shapes=n.content[q[0]].shapes.filter(function(x){ return x!==Number(q[1]); }); render(); queue(n); return; }
     var pk=t.getAttribute('data-pick');
     if(pk){ pick(pk); return; }
+    if(t.getAttribute('data-act')==='img'){ exportNote(n,notes.indexOf(n)+1); return; }
     if(t.getAttribute('data-act')==='del'){
       A.ask('確定要刪除「臆測 '+(notes.indexOf(n)+1)+'」嗎？','刪除','取消').then(function(ok){
         if(!ok) return;
@@ -2942,14 +3064,15 @@ function resetStudent(pw, cls, name) {
   function pick(k){
     var n=cur(), m=me(); if(!n||!m) return;
     var sel=n.content[k].shapes.slice();
-    if(!m.found.length){ A.modal('<p>收藏裡還沒有形狀，先回工廠拼幾個吧！</p>','知道了'); return; }
-    var items=m.found.map(function(f,i){
+    var list=ALL?A.SHOW.map(function(c,i){ return {id:i+1,cells:c}; }):m.found;
+    if(!list.length){ A.modal('<p>收藏裡還沒有形狀，先回工廠拼幾個吧！</p>','知道了'); return; }
+    var items=list.map(function(f,i){
       var c=A.parse(f.cells);
-      return '<div class="slot got'+(sel.indexOf(f.id)>=0?' sel':'')+'" data-pk="'+f.id+'" style="cursor:pointer"><span class="no">'+(i+1)+'</span>'+
+      return '<div class="slot got'+(sel.indexOf(f.id)>=0?' sel':'')+'" data-pk="'+f.id+'" style="cursor:pointer"><span class="no">'+(ALL?f.id:i+1)+'</span>'+
         A.shapeSvg(c,A.fitUnit(c,58,50),'')+(m.cubes.indexOf(f.id)>=0?'<span class="cb">🧊</span>':'')+'</div>';
     }).join('');
     var title={s1:'① 觀察特例',s2:'② 提出臆測',s3:'③ 尋找反例'}[k];
-    A.modal('<h2>從收藏挑形狀</h2><p class="sub">要放進「'+title+'」的形狀（點一下選取，再點一下取消；🧊＝已經摺成正方體）</p>'+
+    A.modal('<h2>'+(ALL?'從六連塊圖庫挑形狀':'從收藏挑形狀')+'</h2><p class="sub">要放進「'+title+'」的形狀（點一下選取，再點一下取消；🧊＝已經摺成正方體）</p>'+
       '<div class="slots" style="text-align:left;margin-bottom:14px">'+items+'</div>','完成',null,'note').then(function(){
       n.content[k].shapes=sel; render(); queue(n);
     });
@@ -3082,7 +3205,7 @@ table.mnb td.rk{width:3.5em;font-weight:700}
       <div class="card mnrule">
         <h2>遊戲規則</h2>
         <ul>
-          <li>畫面會排出<b>你收藏裡的六連塊</b>。點一個你認為<b>能摺成正方體</b>的形狀。</li>
+          <li>畫面會排出<b id="mnPoolTxt">你收藏裡的六連塊</b>。點一個你認為<b>能摺成正方體</b>的形狀。</li>
           <li>點對了 <b>+1 分</b>；點對第 5、8、10 個時，各再<b>額外 +1 分</b>。</li>
           <li>點到<b>不能</b>摺成正方體的形狀，就是踩到地雷 💥，這一局結束。</li>
           <li>把正方體展開圖<b>全部找出來</b>，再加 1 分，最高 <b>15 分</b>。同分時，用的時間越短排越前面。</li>
@@ -3119,6 +3242,14 @@ table.mnb td.rk{width:3.5em;font-weight:700}
   var A=window.APP, $=A.$, esc=A.esc;
   var info=null, game=null, timer=null;
   function me(){ return A.getMe?A.getMe():null; }
+  /* 離線版用全部 35 種（編號＝寶庫順序），正式版用自己的收藏 */
+  var ALL=!!window.HEXO_OFFLINE;
+  function pool(){
+    var m=me(); if(!m) return [];
+    if(ALL) return A.SHOW.map(function(c,i){ return {id:i+1,cells:c,no:i+1}; });
+    return m.found.map(function(f,i){ return {id:f.id,cells:f.cells,no:i+1}; });
+  }
+  if(ALL) $('#mnPoolTxt').textContent='全部 35 種六連塊';
 
   function open(){
     var m=me(); if(!m) return;
@@ -3142,8 +3273,9 @@ table.mnb td.rk{width:3.5em;font-weight:700}
   function renderStart(){
     var m=me();
     $('#mnGo').onclick=null;
-    if(!m.found.length){ $('#mnGo').disabled=true; $('#mnGo').textContent='收藏裡還沒有六連塊，先去工廠拼幾個吧！'; }
-    else { $('#mnGo').disabled=false; $('#mnGo').textContent='▶ 開始遊戲（收藏裡有 '+m.found.length+' 個六連塊）'; }
+    var n=pool().length;
+    if(!n){ $('#mnGo').disabled=true; $('#mnGo').textContent='收藏裡還沒有六連塊，先去工廠拼幾個吧！'; }
+    else { $('#mnGo').disabled=false; $('#mnGo').textContent=ALL?'▶ 開始遊戲（35 種六連塊）':'▶ 開始遊戲（收藏裡有 '+n+' 個六連塊）'; }
     var b=info.mine;
     $('#mnBest').hidden=!b;
     if(b) $('#mnBest').innerHTML='你最好的成績：<b>'+b.score+' 分</b>（'+b.time+' 秒）・已經玩了 '+b.plays+' 次';
@@ -3161,8 +3293,7 @@ table.mnb td.rk{width:3.5em;font-weight:700}
 
   /* ---------- 開始一局 ---------- */
   $('#mnGo').addEventListener('click',function(){
-    var m=me(); if(!info||!m||!m.found.length) return;
-    var list=m.found.map(function(f,i){ return {id:f.id,cells:f.cells,no:i+1}; });
+    var m=me(), list=pool(); if(!info||!m||!list.length) return;
     for(var i=list.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=list[i]; list[i]=list[j]; list[j]=t; }
     var owned=list.filter(function(x){ return info.netIds.indexOf(x.id)>=0; }).length;
     game={list:list,picks:[],score:0,correct:0,owned:owned,t0:Date.now(),over:false};
